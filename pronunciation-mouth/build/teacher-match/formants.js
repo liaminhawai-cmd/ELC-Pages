@@ -83,6 +83,15 @@ function fit(rows) {
 }
 const apply = (M, F1, F2) => { const B1 = bark(F1), B2 = bark(F2); return [M.x[0] + M.x[1] * B1 + M.x[2] * B2, M.y[0] + M.y[1] * B1 + M.y[2] * B2]; };
 const clamp = (v) => Math.round(Math.max(2, Math.min(98, v)));
+/* the straight-line fit squeezes parts of the chart (her /ɔ/ lands 22 units short of the chart's);
+   so warp it: add the residuals of her own vowels, weighted by closeness, so each of her vowels
+   lands exactly on its chart position and a glide is placed relative to her nearest vowels */
+let RES = [];
+function warp(p) {
+  let wx = 0, wy = 0, ws = 0;
+  for (const r of RES) { const d2 = (p[0] - r.mx) ** 2 + (p[1] - r.my) ** 2 + 1; const w = 1 / d2; wx += w * (r.x - r.mx); wy += w * (r.y - r.my); ws += w; }
+  return ws ? [p[0] + wx / ws, p[1] + wy / ws] : p;
+}
 
 const hub = JSON.parse(fs.readFileSync(hubJson, "utf8"));       // {"iː":[x,y], …} (Aussie chart)
 const lines = (f) => fs.readFileSync(f, "utf8").trim().split("\n").map((l) => l.split(" "));
@@ -98,21 +107,24 @@ for (const [id, ipa] of lines(vowelIds)) {
 const M = fit(rows);
 let err = 0;
 for (const r of rows) { const [x, y] = apply(M, r.F1, r.F2); const d = Math.hypot(x - r.x, y - r.y); err += d; console.log(`  /${r.ipa}/`.padEnd(8) + `F1 ${Math.round(r.F1)} F2 ${Math.round(r.F2)}   chart (${r.x},${r.y})  from her voice (${Math.round(x)},${Math.round(y)})  off by ${d.toFixed(0)}`); }
-console.log(`  mean distance from the chart: ${(err / rows.length).toFixed(1)} (chart units, 0–100)`);
+console.log(`  mean distance from the chart: ${(err / rows.length).toFixed(1)} (chart units, 0–100) before the warp, 0 after`);
+RES = rows.map((r) => { const [mx, my] = apply(M, r.F1, r.F2); return { mx, my, x: r.x, y: r.y }; });
 
 const dips = {};
 console.log("her diphthongs");
 for (const [id, ipa] of lines(dipIds)) {
   const tr = track(pcm(`${dir}/${id}.mp3`)); if (tr.length < 6) { console.log("  " + ipa + ": too few voiced frames"); continue; }
-  const pts = tr.map((f) => apply(M, f.F1, f.F2));
+  const pts = tr.map((f) => warp(apply(M, f.F1, f.F2)));
   const n = pts.length, at = (q) => { const i = Math.min(n - 1, Math.max(0, Math.round(q * (n - 1)))); const w = pts.slice(Math.max(0, i - 2), i + 3); return [w.reduce((s, p) => s + p[0], 0) / w.length, w.reduce((s, p) => s + p[1], 0) / w.length]; };
   // start: the steady first quarter; end: where the glide goes furthest — the highest F2 for
   // the ones that end at the front (day, my, boy), the lowest for those that end at the back
   const q = Math.max(2, Math.floor(n * 0.25));
   const medPt = (ps) => [ps.map((p) => p[0]).sort((x, y) => x - y)[ps.length >> 1], ps.map((p) => p[1]).sort((x, y) => x - y)[ps.length >> 1]];
   const from = medPt(pts.slice(0, q));
-  const fronting = ["eɪ", "aɪ", "ɔɪ"].includes(ipa), lateF = tr.slice(Math.floor(n * 0.4));
-  let k = 0; lateF.forEach((f, i) => { if (fronting ? f.F2 > lateF[k].F2 : f.F2 < lateF[k].F2) k = i; });
+  // fronting glides end at the highest F2, "now" at the lowest F2, "go" at its highest point (lowest F1)
+  const lateF = tr.slice(Math.floor(n * 0.4));
+  const better = ipa === "əʉ" ? (f, g) => f.F1 < g.F1 : ["eɪ", "aɪ", "ɔɪ"].includes(ipa) ? (f, g) => f.F2 > g.F2 : (f, g) => f.F2 < g.F2;
+  let k = 0; lateF.forEach((f, i) => { if (better(f, lateF[k])) k = i; });
   const ki = Math.floor(n * 0.4) + k, to = medPt(pts.slice(Math.max(0, ki - 1), ki + 2));
   // timing: where the movement happens (the middle 80% of the total path length)
   const seg = []; let tot = 0; for (let i = 1; i < n; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }

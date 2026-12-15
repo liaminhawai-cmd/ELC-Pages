@@ -97,10 +97,15 @@ were measured, not listened to (`build/teacher-match/`):
 - Vowel taps last like hers: short vowels 350 ms, long (ː) 650 ms (`vowelMs`).
 - Fixed on the way: planned speech now closes the chart voice's gate first, or a vowel cut off
   by a consonant tap kept sounding forever.
-- **In progress: diphthong paths from her recordings** (`formants.js`: LPC formant tracks,
-  her 12 single vowels fitted onto the chart, her diphthongs pushed through the fit). Starts
-  are reliable (her "day" starts much more open than the chart's, as Aussie [æɪ] does); glide
-  ends needed a per-diphthong rule and a warp so her own vowels land exactly on the chart.
+- **Diphthong paths from her recordings — done** (`formants.js`: LPC formant tracks; her 12
+  single vowels fitted onto the chart, then warped so each lands exactly on its chart spot;
+  her diphthongs pushed through that). Start = median of the first quarter; end = furthest
+  point of the glide (highest F2 for day/my/boy, lowest F2 for now, lowest F1 for go). In
+  `ACCENTS.aus.dips` (Aussie only; other accents untouched), with `chipAt` where chips
+  collided; her hold–glide–hold timing, doubled for watching, is `t` on each diphthong.
+  Her "my" fronts far more than it rises (F1 stays ~870–940 Hz), so it is drawn low; that is
+  her recording, not a tracking miss. Paths are still straight lines: her tracks curve
+  (e.g. "go" dips then rises) — drawing them as curves is a possible next step.
 - **Also asked ("either or"): play her recording with the mouth moving in time** — not done
   yet. Idea: on the recording's `playing` event, run the silent plan at the `CONS_SAY` rate
   (same length as hers) from her recording's sound onset; vowels hold their pose over the

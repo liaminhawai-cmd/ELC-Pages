@@ -346,11 +346,11 @@ const VOWELS = [
 ];
 
 const DIPHTHONGS = [
-  {s:"/eɪ/", eg:"day, make, play", from:[16,42], to:[20,18], tw:"ay"},
-  {s:"/aɪ/", eg:"my, time, ride",  from:[60,90], to:[20,18], tw:"eye"},
-  {s:"/ɔɪ/", eg:"boy, choice",     from:[90,58], to:[20,18], tw:"oy"},
-  {s:"/əʉ/", eg:"go, snow, home",  from:[52,52], to:[72,8], note:"the GOAT vowel", tw:"goat"},
-  {s:"/aʊ/", eg:"now, about",      from:[45,88], to:[78,22], tw:"ow"}
+  {s:"/eɪ/", eg:"day, make, play", from:[16,42], to:[20,18], tw:"ay", t:[60,1020,140]},
+  {s:"/aɪ/", eg:"my, time, ride",  from:[60,90], to:[20,18], tw:"eye", t:[60,740,80]},
+  {s:"/ɔɪ/", eg:"boy, choice",     from:[90,58], to:[20,18], tw:"oy", t:[320,360,140]},
+  {s:"/əʉ/", eg:"go, snow, home",  from:[52,52], to:[72,8], note:"the GOAT vowel", tw:"goat", t:[160,600,100]},
+  {s:"/aʊ/", eg:"now, about",      from:[45,88], to:[78,22], tw:"ow", t:[260,600,100]}
 ];
 
 /* Accent variants — classroom-model positions, not gospel. Base chart is
@@ -358,7 +358,11 @@ const DIPHTHONGS = [
    symbol students see. Progress, twisters and recordings stay keyed to the
    Aussie symbols. */
 const ACCENTS = {
-  aus:{ label:"Aussie", vowels:{}, dips:{} },
+  /* Aussie diphthongs: start and end measured from the teacher's own recordings (Dec 2026,
+     pronunciation-mouth/build/teacher-match/formants.js: her formant tracks placed on this
+     chart through her single vowels). Her "my" fronts far more than it rises. */
+  aus:{ label:"Aussie", vowels:{}, dips:{ "/eɪ/":{from:[28,65],to:[14,6],chipAt:[25,52]}, "/aɪ/":{from:[65,85],to:[26,84]},
+    "/ɔɪ/":{from:[81,39],to:[24,26]}, "/əʉ/":{from:[76,73],to:[53,32]}, "/aʊ/":{from:[22,68],to:[71,76],chipAt:[19,80]} } },
   nz:{ label:"Kiwi",
     vowels:{ "/ɪ/":{x:50,y:40,sym:"/ɘ/"}, "/e/":{x:14,y:26}, "/æ/":{x:16,y:56},
       "/ɜː/":{x:38,y:36,sym:"/ɵː/"}, "/aː/":{x:66,y:88,sym:"/ɐː/"} },
@@ -385,7 +389,7 @@ if(!ACCENTS[accent]) accent="aus";
 const accVowel=o=>{ const ov=ACCENTS[accent].vowels[o.s]||{};
   return {...o, x:ov.x!==undefined?ov.x:o.x, y:ov.y!==undefined?ov.y:o.y, showSym:ov.sym||o.s}; };
 const accDip=d=>{ const ov=ACCENTS[accent].dips[d.s]||{};
-  return {...d, from:ov.from||d.from, to:ov.to||d.to, showSym:ov.sym||d.s}; };
+  return {...d, from:ov.from||d.from, to:ov.to||d.to, chipAt:ov.chipAt||d.chipAt, showSym:ov.sym||d.s}; };
 
 /* Tongue twisters — from the phonics notebook */
 const TWISTERS = {
@@ -836,11 +840,13 @@ function playVowelAt(x,y,ms=650){
 }
 /* a diphthong, paced for watching: hold the first vowel, glide, hold the last */
 const DIP_HOLD_A=200, DIP_GLIDE=950, DIP_HOLD_B=260;
+/* each diphthong's hold–glide–hold, in the teacher's proportions (her recordings, doubled) */
+const dipTime=d=>d.t||[DIP_HOLD_A,DIP_GLIDE,DIP_HOLD_B];
 function playDip(d0){
-  const d=accDip(d0), v=makeVoice();
+  const d=accDip(d0), v=makeVoice(), [ha,gl,hb]=dipTime(d);
   v.set(d.from[0],d.from[1],.001);
-  setTimeout(()=>v.glide(d.from[0],d.from[1],d.to[0],d.to[1],DIP_GLIDE),DIP_HOLD_A);
-  setTimeout(()=>v.stop(),DIP_HOLD_A+DIP_GLIDE+DIP_HOLD_B);
+  setTimeout(()=>v.glide(d.from[0],d.from[1],d.to[0],d.to[1],gl),ha);
+  setTimeout(()=>v.stop(),ha+gl+hb);
   flyDot(d);
 }
 function flyDot(d0){
@@ -852,7 +858,8 @@ function flyDot(d0){
     x.classList.remove("show"); x.style.strokeDashoffset=1;
   });
   if(path) path.classList.add("show");
-  const t0=performance.now()+DIP_HOLD_A, dur=DIP_GLIDE;
+  const [ha,gl,hb]=dipTime(d);
+  const t0=performance.now()+ha, dur=gl;
   const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
   const face=faceOf("dipChart");
   const step=now=>{
@@ -863,7 +870,7 @@ function flyDot(d0){
     if(face) face.set(px,py);
     if(path) path.style.strokeDashoffset=1-e;
     if(k<1) requestAnimationFrame(step);
-    else setTimeout(()=>{ dot.style.display="none"; if(face) face.idle(); },DIP_HOLD_B);
+    else setTimeout(()=>{ dot.style.display="none"; if(face) face.idle(); },hb);
   };
   requestAnimationFrame(step);
 }
