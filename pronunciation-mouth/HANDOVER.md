@@ -106,10 +106,16 @@ were measured, not listened to (`build/teacher-match/`):
   Her "my" fronts far more than it rises (F1 stays ~870–940 Hz), so it is drawn low; that is
   her recording, not a tracking miss. Paths are still straight lines: her tracks curve
   (e.g. "go" dips then rises) — drawing them as curves is a possible next step.
-- **Also asked ("either or"): play her recording with the mouth moving in time** — not done
-  yet. Idea: on the recording's `playing` event, run the silent plan at the `CONS_SAY` rate
-  (same length as hers) from her recording's sound onset; vowels hold their pose over the
-  recording; diphthongs glide over it.
+- **Her recording with the mouth moving in time — done.** `hookRecSync(sym)` (end of
+  `showDetail`) measures the panel's recording in the browser (`recTimes(url)`: fetch,
+  `decodeAudioData`, onset/offset = 10 ms slices within 35 dB of its loudest; cached, so a
+  re-recorded file lines up too) and, on `playing` from the start, `syncRec`: a vowel sets the
+  chart's face (mouth view or hand-drawn) and dot from her onset to her offset; a diphthong runs
+  `flyDot(d, timing)` with her hold–glide–hold proportions scaled to her sound; a consonant runs
+  the model's silent plan at its `CONS_SAY` rate, started `0.05 s + plan.start` before her onset
+  (`MouthView.plan` now returns `start`). Pausing stops it (`stopSync`). The label reads "Your
+  teacher's recording · the mouth moves with it". `tap-test.js` checks all three (Chromium is
+  launched with autoplay allowed).
 
 ## Ideas not done (ask the teacher first)
 

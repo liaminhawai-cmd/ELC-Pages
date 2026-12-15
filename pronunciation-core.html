@@ -147,6 +147,7 @@
   .cons-cut-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .recbox{margin-top:10px;padding:8px 10px 6px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
   .recbox .reclabel{font-size:.8rem;font-weight:700;color:var(--muted)}
+  .recbox .recsync{font-weight:600}
   .recbox audio{margin-top:6px!important}
   .cutaway canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .cutaway .mv-badge{position:absolute;top:8px;left:11px;font-size:.62rem;font-weight:800;letter-spacing:.08em;
@@ -284,7 +285,7 @@
 <footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays a computer voice, and each sound's panel has your teacher's recording to copy. The voice, and the mouth drawn with the charts and consonants, come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram (consonants then play the teacher's recording). Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
 <script src="pronunciation-mouth/voice.js?v=20261215-view-7"></script>
-<script src="pronunciation-mouth/view.js?v=20261215-view-6"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-view-8"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.
@@ -688,6 +689,67 @@ const recFor=sym=>{
   return (SOUND_FILES&&SOUND_FILES[sym])||null;
 };
 let recEl=null;
+/* the teacher's recording, measured where it plays: when its sound starts and stops (seconds),
+   from its own loudness (10 ms slices within 35 dB of its loudest). Cached per file, so a
+   re-recorded sound lines up too. */
+const recTiming={};
+function recTimes(url){
+  if(!recTiming[url]) recTiming[url]=fetch(url).then(r=>{ if(!r.ok) throw new Error("HTTP "+r.status); return r.arrayBuffer(); })
+    .then(b=>audioCtx().decodeAudioData(b)).then(buf=>{
+      const x=buf.getChannelData(0), hop=Math.max(1,Math.round(buf.sampleRate*.01)), db=[];
+      for(let i=0;i+hop<=x.length;i+=hop){ let e=0; for(let j=i;j<i+hop;j++) e+=x[j]*x[j]; db.push(10*Math.log10(e/hop+1e-12)); }
+      const top=Math.max(...db), th=top-35, a=db.findIndex(v=>v>th), z=db.length-1-[...db].reverse().findIndex(v=>v>th);
+      return a<0?null:{on:a*.01, off:(z+1)*.01};
+    }).catch(()=>null);
+  return recTiming[url];
+}
+/* while the teacher's recording plays (from the start), the mouth moves in time with it:
+   a vowel holds its shape over her sound, a diphthong glides over it in her proportions, and a
+   consonant runs the model's silent movement from her onset, at her length (CONS_SAY) */
+let syncTimers=[], syncing=null;
+function stopSync(){
+  syncTimers.forEach(clearTimeout); syncTimers=[];
+  if(!syncing) return;
+  const o=syncing; syncing=null;
+  if(VOWELS.includes(o)){ const f=faceOf("vowelChart"); if(f) f.idle(); moveDot(document.getElementById("vowelChart"),0,0,false); }
+  else if(CONSONANTS.includes(o)&&window.MouthVoice) MouthVoice.hush();
+}
+function syncRec(o,url){
+  stopSync(); syncing=o;
+  const t0=performance.now();
+  recTimes(url).then(t=>{
+    if(!t||syncing!==o) return;
+    const at=(s,fn)=>syncTimers.push(setTimeout(fn,Math.max(0,s*1000-(performance.now()-t0))));
+    if(DIPHTHONGS.includes(o)){
+      const d=accDip(o), tt=dipTime(d), k=(t.off-t.on)*1000/(tt[0]+tt[1]+tt[2]);
+      at(t.on,()=>flyDot(d,tt.map(v=>v*k)));
+    }else if(VOWELS.includes(o)){
+      const a=accVowel(o), el=document.getElementById("vowelChart");
+      at(t.on,()=>{ const f=faceOf("vowelChart"); if(f) f.set(a.x,a.y); moveDot(el,a.x,a.y,true); });
+      at(t.off,()=>{ const f=faceOf("vowelChart"); if(f) f.idle(); moveDot(el,0,0,false); syncing=null; });
+    }else if(document.getElementById("consCut")&&window.MouthView&&window.MouthVoice){
+      const say=consSay(o);
+      MouthView.plan(say.ipa,{rate:say.rate}).then(p=>{
+        if(syncing!==o) return;
+        const lead=.05+(p.start||0);       // the model's movement starts this long after say()
+        at(Math.max(0,t.on-lead),()=>{
+          ++consRun;                        // any demonstration still looping stops
+          if(consCtl) consCtl.label(`${o.s} · in time with your teacher's recording`);
+          MouthVoice.say(audioCtx(),p,{muted:true}).then(()=>{ if(consCtl&&syncing===o) consCtl.label(`${o.s} · the model's mouth`); syncing=null; },()=>{});
+        });
+      });
+    }
+  });
+}
+function hookRecSync(sym){
+  stopSync();
+  const au=document.querySelector("#detail .recbox audio"), o=find(sym);
+  if(!au||!o) return;
+  const url=au.getAttribute("src");
+  recTimes(url);                          // measure it now, so it's ready when play is pressed
+  au.addEventListener("playing",()=>{ if(au.currentTime<.08) syncRec(o,url); });
+  au.addEventListener("pause",stopSync);
+}
 function playRec(sym){
   const u=recFor(sym); if(!u) return false;
   if(!recEl) recEl=new Audio();
@@ -849,7 +911,7 @@ function playDip(d0){
   setTimeout(()=>v.stop(),ha+gl+hb);
   flyDot(d);
 }
-function flyDot(d0){
+function flyDot(d0,tOver){
   const d=d0.showSym?d0:accDip(d0);
   const el=document.getElementById("dipChart"); const dot=el&&el.querySelector(".glidedot");
   if(!dot) return;
@@ -858,7 +920,7 @@ function flyDot(d0){
     x.classList.remove("show"); x.style.strokeDashoffset=1;
   });
   if(path) path.classList.add("show");
-  const [ha,gl,hb]=dipTime(d);
+  const [ha,gl,hb]=tOver||dipTime(d);
   const t0=performance.now()+ha, dur=gl;
   const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
   const face=faceOf("dipChart");
@@ -1168,7 +1230,7 @@ function showDetail(sym){
   const rec=o.audio?AUDIO_BASE+o.audio:(SOUND_FILES&&SOUND_FILES[sym])||"";
   const player=rec?`<audio controls preload="none" src="${esc(rec)}" style="width:100%;margin-top:8px"></audio>`:"";
   /* tapping a sound plays the computer voice; the teacher's recording waits here, labelled */
-  const recBox=player?`<div class="recbox"><div class="reclabel">🎙 Your teacher's recording</div>${player}</div>`:"";
+  const recBox=player?`<div class="recbox"><div class="reclabel">🎙 Your teacher's recording<span class="recsync"> · the mouth moves with it</span></div>${player}</div>`:"";
   const toCopy=player?" Listen to your teacher's recording and copy it.":" No teacher recording yet.";
   let hear;
   if(isDip){
@@ -1235,6 +1297,7 @@ function showDetail(sym){
   if(document.getElementById("consCut")){ const oc=find(sym); if(oc) consDemo(oc,consTapAudible); }
   else if(window.MouthVoice) MouthVoice.hush();
   consTapAudible=false;
+  hookRecSync(sym);
 }
 
 /* accent toggle */

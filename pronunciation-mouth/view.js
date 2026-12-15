@@ -144,7 +144,8 @@
         options: { body: BODY, t0: 0, rate: (opts && opts.rate) || 0.4, f0: (opts && opts.f0) || 145, englishSpeech: true },
       });
       const w = writeGestures(p.gestures);
-      return { records: w.records, n: w.n, end: p.end };
+      // start: when the first gesture begins (the sound follows), for lining up with a recording
+      return { records: w.records, n: w.n, end: p.end, start: p.gestures.length ? Math.min(...p.gestures.map((g) => g.t0)) : 0 };
     });
   }
 

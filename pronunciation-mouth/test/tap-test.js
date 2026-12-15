@@ -53,7 +53,7 @@ async function tapChip(page, sel) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
   const { ctx, page, errors } = await open(browser);
   await page.click('[data-tab="vow"]');
   await page.waitForFunction(() => window.MouthVoice && MouthVoice.status === "ready" && window.MouthView && MouthView.status === "ready", null, { timeout: 30000 });
@@ -97,6 +97,43 @@ async function tapChip(page, sel) {
   for (let t = 0; t < 1600; t += 30) { const pk = (await page.evaluate(() => window.__level())).peak; trace.push(pk.toFixed(3)); if (pk > 0.004) { on += 30; heard = true; } await wait(30); }
   ok(heard && on < 560, "/g/ is said on its own, about as long as the teacher's (~0.25 s)", on + " ms sounding" + (on >= 560 ? " · " + trace.join(" ") : ""));
   await wait(600);
+
+  // her recording plays → the mouth moves in time with it
+  const playRec = () => page.evaluate(() => document.querySelector("#detail .recbox audio").play().then(() => true, (e) => String(e)));
+  await page.click('[data-tab="vow"]');
+  await tapChip(page, '#vowelChart .ph[data-s="/iː/"]');
+  await wait(1600);
+  ok(/moves with it/.test(await page.textContent("#detail .recbox .reclabel")), "the recording's label says the mouth moves with it");
+  ok((await playRec()) === true, "the recording plays");
+  await wait(250);
+  const vs = await page.evaluate(() => ({ cap: document.querySelector("#vowCut .mv-cap").textContent, dot: getComputedStyle(document.querySelector("#vowelChart .glidedot")).display }));
+  ok(/high, front/.test(vs.cap) && vs.dot === "block", "while /iː/ is heard: the mouth and the dot are at /iː/", JSON.stringify(vs));
+  await wait(1200);
+  const ve = await page.evaluate(() => ({ cap: document.querySelector("#vowCut .mv-cap").textContent, dot: getComputedStyle(document.querySelector("#vowelChart .glidedot")).display }));
+  ok(ve.cap === "Resting" && ve.dot === "none", "after it: back to rest", JSON.stringify(ve));
+
+  await page.click('[data-tab="dip"]');
+  await page.click('#dipChips [data-dp="0"]');
+  await wait(1800);
+  await playRec();
+  await wait(120);
+  const p1 = await page.evaluate(() => { const d = document.querySelector("#dipChart .glidedot"); return { show: getComputedStyle(d).display, left: d.style.left, top: d.style.top }; });
+  await wait(330);
+  const p2 = await page.evaluate(() => { const d = document.querySelector("#dipChart .glidedot"); return { left: d.style.left, top: d.style.top }; });
+  ok(p1.show === "block" && (p1.left !== p2.left || p1.top !== p2.top), "while /eɪ/ is heard: the dot glides across the chart", JSON.stringify([p1, p2]));
+  await wait(900);
+
+  await page.click('[data-tab="cons"]');
+  await page.click('#tab-cons .ph[data-s="/s/"]');
+  await wait(2200);
+  const tf0 = await page.evaluate(() => consCtl.teleFrames);
+  await playRec();
+  let syncPeak = 0, capSeen = "";
+  for (let k = 0; k < 10; k++) { syncPeak = Math.max(syncPeak, (await page.evaluate(() => window.__level())).peak); const c = await page.textContent("#consCut .mv-cap"); if (/in time/.test(c)) capSeen = c; await wait(90); }
+  const tf1 = await page.evaluate(() => consCtl.teleFrames);
+  ok(tf1 > tf0 + 8 && /in time/.test(capSeen), "while /s/ is heard: the model's mouth moves with it", `${tf0} → ${tf1} frames, "${capSeen}"`);
+  ok(syncPeak < 0.003, "…silently (only her recording is heard)", syncPeak.toFixed(4));
+  await wait(1200);
 
   // Simple voice: vowels use the simple synth; consonants have no synth, so the recording plays
   await page.click('[data-tab="vow"]');
