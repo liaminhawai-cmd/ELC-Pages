@@ -12,8 +12,8 @@
 
    PARTS: the six things a student can set. Each choice says what it does to
    the air; that sentence is the rule the feedback quotes.
-   TARGETS: the sounds in the listening task, in order. `need` lists only the
-   parts that decide the sound (any other part is left free). `rec` is the
+   TARGETS: the sounds in the listening task, in order. `build` is the shape that
+   makes the sound. `rec` is the
    sound's folder in the Phonics sound bank (the teacher's recording); if it
    is missing the computer voice says `say` instead.
    ========================================================================== */
@@ -22,7 +22,7 @@ const PARTS = [
     ["apart",   "Apart",                 "air passes the lips freely"],
     ["closed",  "Closed",                "the air is stopped at the lips"],
     ["teeth",   "Lower lip on top teeth","air hisses through the gap between lip and teeth"],
-    ["rounded", "Rounded",               "lips pushed forward into a small circle"] ] },
+    ["rounded", "Rounded",               "the lips push forward into a small circle"] ] },
   { key: "tip", name: "Tongue tip", opts: [
     ["low",     "Resting low",           "the tip is out of the way"],
     ["touch",   "Touching the ridge",    "the tip presses on the ridge behind the top teeth, so air cannot pass it"],
@@ -44,13 +44,26 @@ const PARTS = [
 ];
 const START = { lips: "apart", tip: "low", sides: "up", velum: "up", folds: "buzz", air: "flow" };
 
+/* build: the shape that makes the sound, as changes from START. The parts that decide the
+   sound (and which choices still make it) are worked out from this shape on the page, so the
+   feedback only ever names a part that really changes the sound. */
 const TARGETS = [
-  { ipa: "v", word: "van",  rec: "/v/", say: "vː", rate: .16,
-    need: { lips: ["teeth"], velum: ["up"], folds: ["buzz"], air: ["flow"] } },
-  { ipa: "l", word: "leg",  rec: "/l/", say: "lː", rate: .28,
-    need: { lips: ["apart", "rounded"], tip: ["touch"], sides: ["down"], velum: ["up"], folds: ["buzz"], air: ["flow"] } },
-  { ipa: "θ", word: "thin", rec: "/θ/", say: "θː", rate: .47,
-    need: { lips: ["apart", "rounded"], tip: ["between"], velum: ["up"], folds: ["open"], air: ["flow"] } },
+  { ipa: "v", word: "van",  rec: "/v/", say: "vː", rate: .16, build: { lips: "teeth" } },
+  { ipa: "f", word: "fish", rec: "/f/", say: "fː", rate: .37, build: { lips: "teeth", folds: "open" } },
+  { ipa: "w", word: "wet",  rec: "/w/", say: "w",  rate: .63, build: { lips: "rounded" } },
+  { ipa: "b", word: "bed",  rec: "/b/", say: "bə", rate: 1.54, build: { lips: "closed", air: "held" } },
+  { ipa: "p", word: "pen",  rec: "/p/", say: "p",  rate: .67, build: { lips: "closed", air: "held", folds: "open" } },
+  { ipa: "m", word: "man",  rec: "/m/", say: "mː", rate: .22, build: { lips: "closed", velum: "down" } },
+  { ipa: "l", word: "leg",  rec: "/l/", say: "lː", rate: .28, build: { tip: "touch", sides: "down" } },
+  { ipa: "ɹ", word: "red",  rec: "/r/", say: "ɹː", rate: .27, build: { tip: "curled", lips: "rounded" } },
+  { ipa: "θ", word: "thin", rec: "/θ/", say: "θː", rate: .47, build: { tip: "between", folds: "open" } },
+  { ipa: "ð", word: "this", rec: "/ð/", say: "ðː", rate: .16, build: { tip: "between" } },
+  { ipa: "s", word: "see",  rec: "/s/", say: "sː", rate: .38, build: { tip: "gap", folds: "open" } },
+  { ipa: "z", word: "zoo",  rec: "/z/", say: "zː", rate: .26, build: { tip: "gap" } },
+  { ipa: "t", word: "two",  rec: "/t/", say: "t",  rate: 1.04, build: { tip: "touch", air: "held", folds: "open" } },
+  { ipa: "d", word: "dog",  rec: "/d/", say: "də", rate: 1.57, build: { tip: "touch", air: "held" } },
+  { ipa: "n", word: "no",   rec: "/n/", say: "nː", rate: .16, build: { tip: "touch", velum: "down" } },
+  { ipa: "h", word: "hat",  rec: "/h/", say: "h",  rate: .63, build: { folds: "open" } },
 ];
 
 /* every sound the controls can make, with a word for it (English sounds) or a note */
@@ -58,20 +71,42 @@ const NAMES = {
   p: "pen", b: "bed", m: "man", f: "fish", v: "van", w: "wet", t: "two", d: "dog", n: "no",
   s: "see", z: "zoo", θ: "thin", ð: "this", l: "leg", "ɹ": "red", h: "hat", "ə": "about",
 };
-/* READ ALOUD. calib: the three tuning words and their vowels. words: what students read, the
-   vowel that is scored, and what the computer voice says for "Model". vowels: each vowel's spot
-   on the hub's Aussie chart (x 0 front to 100 back, y 0 close to 100 open; used to pose the
-   mouth) and an example word. model: the model's own vowels, F1 and F2 in Hz, measured by
-   saying each one at its chart spot with the mouth-model voice and measuring the sound with
-   this page's own measure() (15 Dec 2026). Measure again if pronunciation-mouth/voice.js
-   changes. Schwa is left out: the model's schwa and NURSE vowel come out the same. */
+/* READ ALOUD.
+   calib: the three tuning words and their vowels.
+   words: what students read, the vowel scored, what the computer voice says for "Model";
+   dip: true for a diphthong (scored at its start and its end).
+   vowels: each vowel's spot on the hub's Aussie chart (x 0 front to 100 back, y 0 close to
+   100 open; used to pose the mouth) and an example word.
+   model, dips: the model's own vowels and diphthong ends, F1 and F2 in Hz, measured by saying
+   each at its chart spot (diphthongs: the start and end of the hub's Aussie paths) with the
+   mouth-model voice at 24 kHz and running this page's measure() on the sound (15 Dec 2026).
+   Measure again if pronunciation-mouth/voice.js changes. Schwa is left out: the model's schwa
+   and NURSE vowel come out the same. */
 const READ = {
   calib: [ { word: "heed", ipa: "iː" }, { word: "hard", ipa: "aː" }, { word: "who'd", ipa: "ʉː" } ],
-  words: [ { word: "ship", ipa: "ɪ", say: "ʃɪp" }, { word: "cat", ipa: "æ", say: "kæt" }, { word: "bed", ipa: "e", say: "bed" } ],
+  /* Only words the page can score dependably. Each was tested with synthetic voices at 120, 200,
+     240 and 280 Hz pitch (adult to child, formants scaled to match), saying the right vowel and
+     every wrong one: kept if the right vowel scored 40 or more at every pitch and beat every
+     wrong vowel by 15 or more. Left out (15 Dec 2026):
+       bed /e/    scored 0 for the highest (280 Hz) voice
+       bird /ɜː/  scored 31 for the highest voice
+       put /ʊ/    scored 16 for a 240 Hz voice
+       cut /ɐ/    a wrong vowel outscored it (36 against 23): Aussie cut and spa differ mostly in length
+       hot /ɔ/    "door" scored 54 against a right "hot" at 64: they differ mostly in length
+       door /ɔː/  scored 0 for the two highest voices
+       heed, hard, who'd: they tune the page to the voice, so they would always score 100 */
+  words: [
+    { word: "ship", ipa: "ɪ", say: "ʃɪp" }, { word: "cat", ipa: "æ", say: "kæt" },
+    { word: "day", ipa: "eɪ", say: "deɪ", dip: true }, { word: "my", ipa: "aɪ", say: "maɪ", dip: true }, { word: "boy", ipa: "ɔɪ", say: "bɔɪ", dip: true },
+    { word: "go", ipa: "əʉ", say: "gəʉ", dip: true }, { word: "now", ipa: "aʊ", say: "naʊ", dip: true },
+  ],
   vowels: { "iː": [6, 6, "see"], "ɪ": [20, 18, "sit"], "e": [16, 42, "bed"], "æ": [20, 82, "cat"], "ɜː": [50, 44, "her"], "ə": [52, 52, "about"],
             "ɐ": [54, 72, "cut"], "ʉː": [72, 8, "food"], "ʊ": [78, 22, "put"], "ɔ": [88, 70, "hot"], "ɔː": [92, 48, "door"], "aː": [80, 90, "spa"] },
-  model: { "iː": [377, 2214], "ɪ": [429, 2051], "e": [535, 1845], "æ": [626, 1725], "ɜː": [527, 1467], "ɐ": [636, 1365],
-           "ʉː": [451, 1188], "ʊ": [477, 1131], "ɔ": [637, 1104], "ɔː": [566, 1066], "aː": [690, 1272] },
+  model: { "iː": [369, 2264], "ɪ": [411, 2116], "e": [528, 1881], "æ": [613, 1751], "ɜː": [515, 1391], "ɐ": [618, 1280],
+           "ʉː": [445, 1187], "ʊ": [472, 1116], "ɔ": [618, 1056], "ɔː": [550, 1028], "aː": [665, 1231] },
+  dips: { "eɪ": { start: [579, 1655], end: [394, 2183] }, "aɪ": { start: [633, 1241], end: [610, 1724] },
+          "ɔɪ": { start: [533, 1143], end: [436, 2067] }, "əʉ": { start: [619, 1169], end: [523, 1396] },
+          "aʊ": { start: [583, 1724], end: [624, 1206] } },
   seconds: 2.2,
 };
 const NOT_ENGLISH = {
@@ -103,6 +138,14 @@ const NOT_ENGLISH = {
   .view[hidden]{display:none}
   .card h2{font-size:1rem;margin:0 0 4px}
   .rec-list{display:grid;gap:6px}
+  .cal-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .cal-row .rec{flex-direction:column;align-items:flex-start;gap:4px}
+  .cal-row .st{min-width:0}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px}
+  .chip{min-height:40px;min-width:44px;padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+  .chip[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+  .chip .cp{font-weight:400;color:var(--muted);font-size:.8rem}
+  .rec .big{font-size:1.4rem;font-weight:800;min-width:70px}
   .rec{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:5px 8px}
   .rec .w{font-weight:700;min-width:64px}
   .rec .st{font-size:.82rem;color:var(--muted);flex:1;min-width:120px}
@@ -138,7 +181,7 @@ const NOT_ENGLISH = {
   .btn:disabled{opacity:.45;cursor:default}
   .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
   .task h2{font-size:1rem;margin:0 0 4px}
-  .items{display:flex;gap:6px;margin:4px 0 8px}
+  .items{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
   .items button{min-width:44px;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
   .items button[aria-current=true]{border-color:var(--accent);font-weight:700}
   .items .mark{font-size:.75rem;margin-left:3px}
@@ -196,9 +239,10 @@ const NOT_ENGLISH = {
     <div class="card">
       <h2>1. Tune to your voice</h2>
       <p class="note">Say each word once, clearly.</p>
-      <div class="rec-list" id="calList"></div>
-      <h2 style="margin-top:12px">2. Read aloud</h2>
-      <div class="rec-list" id="wordList"></div>
+      <div class="cal-row" id="calList"></div>
+      <h2 style="margin-top:10px">2. Read aloud</h2>
+      <div class="chips" id="wordChips" aria-label="Words"></div>
+      <div class="rec sel" id="wordPanel"></div>
       <p class="note" id="micNote">Your recordings stay on this device. Nothing is sent anywhere.</p>
     </div>
     <div class="card">
@@ -206,7 +250,7 @@ const NOT_ENGLISH = {
       <svg id="chart" viewBox="-6 -4 112 68" style="overflow:visible" role="img" aria-label="Vowel chart"></svg>
       <div class="legend"><span><i class="dot model"></i> the model</span><span><i class="dot you"></i> you</span><span><i class="dot cal"></i> your tuning words</span></div>
       <div id="readFb" aria-live="polite"></div>
-      <p class="note measure"><b>What the percent measures:</b> how close your vowel's resonances are to the model's, after adjusting for your voice. 100% is on the model's spot; 50% is halfway to the nearest other vowel. It is not a check of consonants, stress or fluency. Ask your teacher to listen for those.</p>
+      <p class="note measure"><b>What the percent measures:</b> how close your vowel's resonances are to the model's, after adjusting for your voice. One vowel: 100% is on the model's spot, 50% is halfway to the nearest other vowel. Two vowels in one (day, my, boy, go, now): the start and the end are each checked, and the percent is the lower of the two. It is not a check of consonants, vowel length, stress or fluency. Ask your teacher to listen for those.</p>
       <details class="teacher"><summary>Teacher report</summary>
         <p class="note">One row per student. First try and best try for each word, and the recordings below. A low percent can come from a noisy room or a quiet mic, so listen before you judge.</p>
         <textarea id="readReport" readonly></textarea>
@@ -257,6 +301,17 @@ const NOT_ENGLISH = {
     if (s.air === "held") return "ʔ";
     return v ? "ə" : "h";
   }
+  /* which parts decide each target: a choice is allowed if changing only that part, from the
+     target shape, still makes the target sound */
+  TARGETS.forEach((t) => {
+    const base = Object.assign({}, START, t.build);
+    if (classify(base) !== t.ipa) console.warn("listen and build: the shape for", t.ipa, "makes", classify(base));
+    t.need = {};
+    PARTS.forEach((p) => {
+      const ok = p.opts.map((o) => o[0]).filter((v) => classify(Object.assign({}, base, { [p.key]: v })) === t.ipa);
+      if (ok.length < p.opts.length) t.need[p.key] = ok;
+    });
+  });
   const nameOf = (ipa) => NAMES[ipa]
     ? `<span class="ipa">[${esc(ipa)}]</span> as in <b>${esc(NAMES[ipa])}</b>`
     : ipa === "–" ? "no sound" : `<span class="ipa">[${esc(ipa)}]</span>, ${esc(NOT_ENGLISH[ipa] || "not an English sound")}`;
@@ -318,7 +373,8 @@ const NOT_ENGLISH = {
 
   /* ---------- sound ---------- */
   let AC = null;
-  const ctx = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
+  /* 24 kHz, as in the hub: at 48 kHz the mouth-model engine is too slow for a school laptop */
+  const ctx = () => { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; try { AC = new C({ sampleRate: 24000 }); } catch (_) { AC = new C(); } } return AC; };
   let recs = null;
   fetch(AUDIO_BASE + "sounds/manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => {
     if (!m) return;
@@ -372,7 +428,7 @@ const NOT_ENGLISH = {
       const good = want.includes(have);
       const wantTxt = want.map((w) => optText(k, w)[1].toLowerCase()).join(" or ");
       return good
-        ? `<li class="yes"><b>${esc(p.name)}: ${esc(optText(k, have)[1].toLowerCase())}.</b> ${esc(optText(k, have)[2])}.</li>`
+        ? `<li class="yes"><b>${esc(p.name)}: ${esc(optText(k, have)[1].toLowerCase())}</b>: ${esc(optText(k, have)[2])}.</li>`
         : `<li class="no"><b>${esc(p.name)}: you have ${esc(optText(k, have)[1].toLowerCase())}</b>, so ${esc(optText(k, have)[2])}. <span class="ipa">[${esc(t.ipa)}]</span> needs <b>${esc(wantTxt)}</b>: ${esc(optText(k, want[0])[2])}.</li>`;
     });
     // when the parts are right but the sound is still different, a free part is in the way
@@ -409,7 +465,7 @@ const NOT_ENGLISH = {
 <script>
 /* ---------------- READ ALOUD ----------------
    Everything happens in this browser: the microphone is recorded with MediaRecorder, decoded,
-   resampled to 12 kHz and measured here (LPC, the same method as
+   resampled to 12 kHz and measured here (LPC, the method of
    pronunciation-mouth/build/teacher-match/formants.js). Nothing is uploaded. */
 (() => {
   "use strict";
@@ -419,7 +475,7 @@ const NOT_ENGLISH = {
   const st = (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (_) { return {}; } })();
   st.cal = st.cal || {};      // word -> {F1, F2}
   st.calMsg = st.calMsg || {};
-  st.res = st.res || {};      // word -> {first, best, last, x, y, msg}
+  st.res = st.res || {};      // word -> {first, best, last, p: [[x,y]] or [[x,y],[x,y]], msg}
   st.clip = st.clip || {};    // word -> data: URL of the latest recording
   st.startedAt = st.startedAt || Date.now();
   const persist = () => {
@@ -430,13 +486,15 @@ const NOT_ENGLISH = {
       $("micNote").textContent = "This device is out of space, so recordings were not kept. Results are.";
     }
   };
+  const W = (word) => READ.words.find((w) => w.word === word);
   let sel = READ.words[0].word;
 
   /* ---------- measuring ---------- */
   const SR = 12000, WIN = 300, HOP = 120;
-  /* LPC order 10 at 12 kHz: tested on synthetic voices at 120, 200, 240 and 280 Hz, it reads F1 and F2
-     within about 3% at every pitch; order 14 read high (child) voices as their harmonics, 10-14% off */
-  let ORDER = 10, BW = 500;
+  /* LPC order 12 at 12 kHz. Tested on synthetic voices at 120, 200, 240 and 280 Hz pitch: F1
+     and F2 within about 3% at every pitch. Order 14 read high (child) voices as their
+     harmonics; order 10 merged F1 and F2 in the model's back vowels (put, cut). */
+  let ORDER = 12, BW = 500;
   const bark = (f) => 26.81 * f / (1960 + f) - 0.53;
   function lpc(frame) {
     const r = new Float64Array(ORDER + 1);
@@ -473,7 +531,8 @@ const NOT_ENGLISH = {
     }
     return out.sort((x, y) => x - y);
   }
-  /* the vowel: the longest run of loud, periodic frames; F1/F2 = medians over its middle 40%.
+  /* the vowel is the longest run of loud, periodic frames. Returned: F1/F2 medians over the
+     middle 40% (a single vowel), and over 10-30% and 70-90% (a diphthong's start and end).
      F1 200-1300 Hz and F2 up to 4000 Hz, so children's higher voices are not cut off. */
   function measure(x) {
     const y = new Float32Array(x.length); for (let i = 1; i < x.length; i++) y[i] = x[i] - 0.97 * x[i - 1];
@@ -489,24 +548,28 @@ const NOT_ENGLISH = {
     if (top < -55) return { why: "quiet" };
     let run = [], bestRun = [];
     fr.forEach((f) => { if (f.ac > 0.5 && f.db > top - 20) { run.push(f); if (run.length > bestRun.length) bestRun = run.slice(); } else run = []; });
-    if (bestRun.length < 4) return { why: "novowel" };
-    const a = Math.floor(bestRun.length * 0.3), b = Math.max(a + 1, Math.ceil(bestRun.length * 0.7));
-    const F1s = [], F2s = [];
-    bestRun.slice(a, b).forEach((f) => {
+    if (bestRun.length < 5) return { why: "novowel" };
+    const tr = bestRun.map((f) => {
       const w = new Float64Array(WIN); for (let i = 0; i < WIN; i++) w[i] = y[f.s + i] * (0.54 - 0.46 * Math.cos(2 * Math.PI * i / (WIN - 1)));
       const c = roots(lpc(w)), F1 = c.find((v) => v >= 200 && v <= 1300), F2 = F1 !== undefined ? c.find((v) => v > F1 + 150 && v < 4000) : undefined;
-      if (F1 && F2) { F1s.push(F1); F2s.push(F2); }
+      return F1 && F2 ? { F1, F2 } : null;
     });
-    if (F1s.length < 2) return { why: "novowel" };
-    const med = (v) => v.sort((p, q) => p - q)[v.length >> 1];
-    return { F1: med(F1s), F2: med(F2s) };
+    const span = (a, b) => {
+      const n = tr.length, part = tr.slice(Math.floor(n * a), Math.max(Math.floor(n * a) + 1, Math.ceil(n * b))).filter(Boolean);
+      if (part.length < 2) return null;
+      const med = (k) => part.map((f) => f[k]).sort((p, q) => p - q)[part.length >> 1];
+      return { F1: med("F1"), F2: med("F2") };
+    };
+    const mid = span(0.3, 0.7), start = span(0.1, 0.3), end = span(0.7, 0.9);
+    if (!mid) return { why: "novowel" };
+    return { F1: mid.F1, F2: mid.F2, start, end };
   }
 
   /* ---------- tuning and scoring, all in Bark (a hearing scale) ----------
      The student's heed, hard and who'd fix an exact map from their voice onto the model's
      (three points, an affine map in Bark F1 and F2): a child's higher resonances, or a deeper
-     voice, land where the model's would. A vowel is then plotted as P = [x, y], x the model-
-     mapped F2 (front on the left), y the mapped F1 (close at the top), one scale for both. */
+     voice, land where the model's would. A vowel is plotted as [x, y]: x the mapped F2 (front on
+     the left), y the mapped F1 (close at the top), one scale for both. */
   function det(m) { return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]); }
   function solve3(A, b) {
     const D = det(A); if (Math.abs(D) < 1e-9) return null;
@@ -515,29 +578,40 @@ const NOT_ENGLISH = {
   const MB = Object.fromEntries(Object.entries(READ.model).map(([k, [f1, f2]]) => [k, [bark(f1), bark(f2)]]));
   const B2MAX = Math.max(...Object.values(MB).map((v) => v[1])), B1MIN = Math.min(...Object.values(MB).map((v) => v[0]));
   const UNIT = 18;   // plot units per Bark
-  const plot = (b1, b2) => [6 + (B2MAX - b2) * UNIT, 6 + (b1 - B1MIN) * UNIT];
-  const VP = Object.fromEntries(Object.entries(MB).map(([k, [b1, b2]]) => [k, plot(b1, b2)]));
+  const plotB = (b1, b2) => [6 + (B2MAX - b2) * UNIT, 6 + (b1 - B1MIN) * UNIT];
+  const plotHz = (f) => plotB(bark(f[0]), bark(f[1]));
+  const VP = Object.fromEntries(Object.entries(MB).map(([k, [b1, b2]]) => [k, plotB(b1, b2)]));
+  const DP = Object.fromEntries(Object.entries(READ.dips).map(([k, d]) => [k, [plotHz(d.start), plotHz(d.end)]]));
+  const target = (w) => (w.dip ? DP[w.ipa] : [VP[w.ipa]]);
   function mapper() {
     const pts = READ.calib.map((c) => st.cal[c.word] && [bark(st.cal[c.word].F1), bark(st.cal[c.word].F2), MB[c.ipa][0], MB[c.ipa][1]]);
     if (pts.some((q) => !q)) return null;
     const A = pts.map((q) => [1, q[0], q[1]]);
     const m1 = solve3(A, pts.map((q) => q[2])), m2 = solve3(A, pts.map((q) => q[3]));
     if (!m1 || !m2) return null;
-    return (F1, F2) => { const u = bark(F1), v = bark(F2); return plot(m1[0] + m1[1] * u + m1[2] * v, m2[0] + m2[1] * u + m2[2] * v); };
+    return (F1, F2) => { const u = bark(F1), v = bark(F2); return plotB(m1[0] + m1[1] * u + m1[2] * v, m2[0] + m2[1] * u + m2[2] * v); };
   }
-  /* 100 on the model's vowel, 0 at (or past) the model's nearest other vowel; halfway is 50 */
-  function score(ipa, x, y) {
-    const [tx, ty] = VP[ipa];
-    let nd = 1e9;
-    for (const k in VP) { if (k === ipa) continue; nd = Math.min(nd, Math.hypot(VP[k][0] - tx, VP[k][1] - ty)); }
-    return Math.max(0, Math.round(100 * (1 - Math.hypot(x - tx, y - ty) / nd)));
+  /* single vowel: 100 on the model's vowel, 0 at (or past) the model's nearest other vowel.
+     diphthong: start and end each scored that way against the length of the model's glide
+     (0 when off by the whole glide); the percent is the lower of the two, so a vowel that
+     starts right but doesn't move scores low. */
+  function score(w, pts) {
+    const T = target(w);
+    if (!w.dip) {
+      const [tx, ty] = T[0]; let nd = 1e9;
+      for (const k in VP) { if (k === w.ipa) continue; nd = Math.min(nd, Math.hypot(VP[k][0] - tx, VP[k][1] - ty)); }
+      return Math.max(0, Math.round(100 * (1 - Math.hypot(pts[0][0] - tx, pts[0][1] - ty) / nd)));
+    }
+    const L = Math.hypot(T[1][0] - T[0][0], T[1][1] - T[0][1]);
+    const one = (i) => Math.max(0, 1 - Math.hypot(pts[i][0] - T[i][0], pts[i][1] - T[i][1]) / L);
+    return Math.round(100 * Math.min(one(0), one(1)));
   }
   function closestVowel(x, y) {
     let best = null, bd = 1e9;
     for (const k in VP) { const d = Math.hypot(VP[k][0] - x, VP[k][1] - y); if (d < bd) { bd = d; best = k; } }
     return best;
   }
-  /* the hub chart spot for a plotted vowel, to pose the mouth: weighted by closeness to the model's vowels */
+  /* the hub chart spot for a plotted point, to pose the mouth: weighted by closeness to the model's vowels */
   function chartSpot(x, y) {
     let sx = 0, sy = 0, sw = 0;
     for (const k in VP) { const d2 = (VP[k][0] - x) ** 2 + (VP[k][1] - y) ** 2; if (d2 < 1e-6) return READ.vowels[k].slice(0, 2); const w = 1 / (d2 * d2); sx += w * READ.vowels[k][0]; sy += w * READ.vowels[k][1]; sw += w; }
@@ -552,7 +626,7 @@ const NOT_ENGLISH = {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
     catch (_) { done({ why: "denied" }); return; }
     const chunks = [], mr = new MediaRecorder(stream);
-    rec = mr; recWord = word; drawLists();
+    rec = mr; recWord = word; draw();
     mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     mr.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop()); rec = null; recWord = null;
@@ -573,110 +647,134 @@ const NOT_ENGLISH = {
   const WHY = {
     quiet: "Too quiet to measure. Move closer to the microphone and try again.",
     novowel: "No clear vowel heard. Say the word a little longer and try again.",
+    noglide: "The start and end of the vowel couldn't both be measured. Say the word a little longer.",
     denied: "The microphone is blocked. Allow it in the browser's address bar, then try again.",
     nomic: "This browser can't record here.",
     decode: "The recording couldn't be read. Try again.",
   };
 
   /* ---------- screen ---------- */
-  function recBtn(w) {
+  function recBtn(w, label) {
     if (recWord === w) return '<button class="btn rec-on" data-rec="' + esc(w) + '">■ Stop</button>';
-    return '<button class="btn" data-rec="' + esc(w) + '"' + (rec ? " disabled" : "") + '>● Record</button>';
+    return '<button class="btn" data-rec="' + esc(w) + '"' + (rec ? " disabled" : "") + ">● " + (label || "Record") + "</button>";
   }
-  function drawLists() {
-    $("calList").innerHTML = READ.calib.map((c) => '<div class="rec"><span class="w">' + esc(c.word) + "</span>" + recBtn(c.word) +
-      '<span class="st">' + (st.cal[c.word] ? "✓ heard" : st.calMsg[c.word] ? esc(st.calMsg[c.word]) : "not yet") + "</span></div>").join("");
+  function draw() {
+    $("calList").innerHTML = READ.calib.map((c) => '<div class="rec cal"><span class="w">' + esc(c.word) + "</span>" + recBtn(c.word) +
+      '<span class="st">' + (st.cal[c.word] ? "✓ heard" : st.calMsg[c.word] ? esc(st.calMsg[c.word]) : "") + "</span></div>").join("");
     const tuned = !!mapper();
-    $("wordList").innerHTML = READ.words.map((w) => {
+    $("wordChips").innerHTML = READ.words.map((w) => {
       const r = st.res[w.word];
-      const status = !tuned ? "tune to your voice first" : r && r.msg ? esc(r.msg) : r && r.last !== undefined ? '<span class="pct">' + r.last + "%</span>" : "";
-      return '<div class="rec' + (sel === w.word ? " sel" : "") + '"><span class="w">' + esc(w.word) + "</span>" +
-        (tuned ? recBtn(w.word) : '<button class="btn" disabled>● Record</button>') +
-        '<button class="btn" data-model="' + esc(w.word) + '">▶ Model</button>' +
-        (st.clip[w.word] ? '<button class="btn" data-play="' + esc(w.word) + '">▶ Me</button>' : "") +
-        '<span class="st">' + status + "</span></div>";
+      return '<button type="button" class="chip" data-sel="' + esc(w.word) + '" aria-pressed="' + (sel === w.word) + '">' + esc(w.word) +
+        (r && r.last !== undefined ? ' <span class="cp">' + r.last + "%</span>" : "") + "</button>";
     }).join("");
+    const w = W(sel), r = st.res[sel];
+    const status = !tuned ? "Record the three tuning words first." : r && r.msg ? esc(r.msg) : r && r.last !== undefined ? '<span class="pct">' + r.last + "%</span>" : "";
+    $("wordPanel").innerHTML = '<span class="big">' + esc(w.word) + "</span>" +
+      (tuned ? recBtn(w.word) : '<button class="btn" disabled>● Record</button>') +
+      '<button class="btn" data-model="' + esc(w.word) + '">▶ Model</button>' +
+      (st.clip[w.word] ? '<button class="btn" data-play="' + esc(w.word) + '">▶ Me</button>' : "") +
+      '<span class="st">' + status + "</span>";
+    chart(); feedback(); report();
   }
+  const arrow = (a, b, col, dash) => '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + col + '" stroke-width="1"' + (dash ? ' stroke-dasharray="1.5 1.5"' : "") + ' marker-end="url(#ah' + (col === "#e8590c" ? "Y" : "M") + ')"/>';
   function chart() {
-    let g = "";
-    for (const k in VP) { const [x, y] = VP[k]; g += '<text x="' + x + '" y="' + (y + 1.5) + '" font-size="5.6" text-anchor="middle" fill="currentColor" fill-opacity=".7" font-family="Charis SIL,Doulos SIL,Noto Serif,Times New Roman,serif">' + esc(k) + "</text>"; }
+    let g = '<defs><marker id="ahM" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--accent)"/></marker>' +
+            '<marker id="ahY" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#e8590c"/></marker></defs>';
+    for (const k in VP) { const [x, y] = VP[k]; g += '<text x="' + x + '" y="' + (y + 1.8) + '" font-size="5.6" text-anchor="middle" fill="currentColor" fill-opacity=".7" font-family="Charis SIL,Doulos SIL,Noto Serif,Times New Roman,serif">' + esc(k) + "</text>"; }
     const m = mapper();
     if (m) READ.calib.forEach((c) => { const p = m(st.cal[c.word].F1, st.cal[c.word].F2); g += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2.2" fill="none" stroke="currentColor" stroke-opacity=".6"/>'; });
-    const w = READ.words.find((v) => v.word === sel), r = st.res[sel], [tx, ty] = VP[w.ipa];
-    g += '<circle cx="' + tx + '" cy="' + ty + '" r="3.2" fill="var(--accent)"/>';
-    if (r && r.x !== undefined) {
-      g += '<line x1="' + tx + '" y1="' + ty + '" x2="' + r.x + '" y2="' + r.y + '" stroke="#e8590c" stroke-dasharray="1.5 1.5" stroke-width=".7"/>';
-      g += '<rect x="' + (r.x - 2.6) + '" y="' + (r.y - 2.6) + '" width="5.2" height="5.2" fill="#e8590c"/>';
+    const w = W(sel), r = st.res[sel], T = target(w);
+    if (w.dip) { g += arrow(T[0], T[1], "var(--accent)"); g += '<circle cx="' + T[0][0] + '" cy="' + T[0][1] + '" r="2.6" fill="var(--accent)"/>'; }
+    else g += '<circle cx="' + T[0][0] + '" cy="' + T[0][1] + '" r="3.2" fill="var(--accent)"/>';
+    if (r && r.p) {
+      if (w.dip) { g += arrow(r.p[0], r.p[1], "#e8590c", true); g += '<rect x="' + (r.p[0][0] - 2.2) + '" y="' + (r.p[0][1] - 2.2) + '" width="4.4" height="4.4" fill="#e8590c"/>'; }
+      else {
+        g += '<line x1="' + T[0][0] + '" y1="' + T[0][1] + '" x2="' + r.p[0][0] + '" y2="' + r.p[0][1] + '" stroke="#e8590c" stroke-dasharray="1.5 1.5" stroke-width=".7"/>';
+        g += '<rect x="' + (r.p[0][0] - 2.6) + '" y="' + (r.p[0][1] - 2.6) + '" width="5.2" height="5.2" fill="#e8590c"/>';
+      }
     }
     $("chart").innerHTML = g;
-    $("chart").setAttribute("aria-label", "Vowel chart: the model's vowel in " + w.word + (r && r.x !== undefined ? ", and yours, " + r.last + "% close" : ""));
+    $("chart").setAttribute("aria-label", "Vowel chart: the model's vowel in " + w.word + (r && r.p ? ", and yours, " + r.last + "%" : ""));
+  }
+  function direction(dx, dy, who) {
+    const parts = [], step = 0.35 * UNIT;   // 0.35 Bark
+    if (Math.abs(dy) > step) parts.push(dy > 0 ? "more open (jaw and tongue lower)" : "more closed (tongue higher)");
+    if (Math.abs(dx) > step) parts.push(dx > 0 ? "further back (tongue pulled back)" : "further forward (tongue pushed forward)");
+    return parts.length ? who + " " + parts.join(" and ") + " than the model's." : who + " close to the model's.";
   }
   function feedback() {
-    const w = READ.words.find((v) => v.word === sel), r = st.res[sel];
-    if (!mapper()) { $("readFb").innerHTML = "<p>Record the three tuning words first.</p>"; return; }
-    if (!r || r.x === undefined) { $("readFb").innerHTML = "<p>Record <b>" + esc(w.word) + '</b>. The vowel scored is <span class="ipa">/' + esc(w.ipa) + "/</span>.</p>"; return; }
-    const [tx, ty] = VP[w.ipa], dx = r.x - tx, dy = r.y - ty;
-    const parts = [], step = 0.35 * UNIT;   // 0.35 Bark
-    if (Math.abs(dy) > step) parts.push(dy > 0 ? "more open: your jaw and tongue are lower than the model's" : "more closed: your tongue is higher than the model's");
-    if (Math.abs(dx) > step) parts.push(dx > 0 ? "further back: your tongue is pulled back" : "further forward: your tongue is pushed forward");
-    const near = closestVowel(r.x, r.y);
-    const sounds = near !== w.ipa ? ' Nearest model vowel: <span class="ipa">/' + esc(near) + "/</span> as in <b>" + esc(READ.vowels[near][2]) + "</b>." : "";
-    $("readFb").innerHTML = "<p><b>" + esc(w.word) + ": " + r.last + "%</b> (first try " + r.first + "%, best " + r.best + "%).</p><p>" +
-      (parts.length ? "Your vowel is " + parts.join(", and ") + "." : "Your vowel is close to the model's.") + sounds + "</p>";
+    const w = W(sel), r = st.res[sel], what = w.dip ? "two vowels in one: it starts at one and moves to the other" : "one vowel";
+    if (!mapper()) { $("readFb").innerHTML = ""; return; }
+    if (!r || !r.p) { $("readFb").innerHTML = "<p><b>" + esc(w.word) + '</b>: <span class="ipa">/' + esc(w.ipa) + "/</span>, " + what + ".</p>"; return; }
+    const T = target(w);
+    let html = "<p><b>" + esc(w.word) + ": " + r.last + "%</b> (first try " + r.first + "%, best " + r.best + "%).</p>";
+    if (!w.dip) {
+      const near = closestVowel(r.p[0][0], r.p[0][1]);
+      html += "<p>" + direction(r.p[0][0] - T[0][0], r.p[0][1] - T[0][1], "Your vowel is") +
+        (near !== w.ipa ? ' Nearest model vowel: <span class="ipa">/' + esc(near) + "/</span> as in <b>" + esc(READ.vowels[near][2]) + "</b>." : "") + "</p>";
+    } else {
+      const moved = Math.hypot(r.p[1][0] - r.p[0][0], r.p[1][1] - r.p[0][1]), should = Math.hypot(T[1][0] - T[0][0], T[1][1] - T[0][1]);
+      html += "<p>" + direction(r.p[0][0] - T[0][0], r.p[0][1] - T[0][1], "Your start is") + " " + direction(r.p[1][0] - T[1][0], r.p[1][1] - T[1][1], "Your end is") + "</p>";
+      if (moved < should * 0.4) html += "<p>Your vowel hardly moves. <span class=\"ipa\">/" + esc(w.ipa) + "/</span> glides: the arrow shows where the model's goes.</p>";
+    }
+    $("readFb").innerHTML = html;
   }
+  let glideTimer = 0;
   function mouth() {
     const ctl = S.ctl; if (!ctl || !window.MouthVoice) return;
-    const r = st.res[sel], w = READ.words.find((v) => v.word === sel);
-    const clamp = (v) => Math.max(0, Math.min(100, v));
-    if (r && r.x !== undefined) { const [cx, cy] = chartSpot(r.x, r.y); ctl.pose(MouthVoice.articAt(clamp(cx), clamp(cy)), "Your /" + w.ipa + "/ in " + w.word + ", shown on the model"); }
-    else { const [x, y] = READ.vowels[w.ipa]; ctl.pose(MouthVoice.articAt(x, y), "The model's /" + w.ipa + "/ in " + w.word); }
+    clearTimeout(glideTimer);
+    const r = st.res[sel], w = W(sel), clamp = (v) => Math.max(0, Math.min(100, v));
+    const poseAt = (p, words) => { const [cx, cy] = chartSpot(p[0], p[1]); ctl.pose(MouthVoice.articAt(clamp(cx), clamp(cy)), words); };
+    const pts = r && r.p ? r.p : target(w), who = r && r.p ? "Your" : "The model's";
+    poseAt(pts[0], who + " /" + w.ipa + "/ in " + w.word + (w.dip ? ", start" : ""));
+    const reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (pts[1]) glideTimer = setTimeout(() => poseAt(pts[1], who + " /" + w.ipa + "/ in " + w.word + ", end"), reduced ? 0 : 700);
   }
   function report() {
     const mins = Math.round((Date.now() - st.startedAt) / 60000);
     const cells = [new Date().toLocaleDateString("en-AU"), "Read aloud", mins + " min"];
-    READ.words.forEach((w) => { const r = st.res[w.word]; cells.push(r && r.first !== undefined ? w.word + " /" + w.ipa + "/ first " + r.first + "% best " + r.best + "%" : w.word + " not tried"); });
+    READ.words.forEach((w) => { const r = st.res[w.word]; if (r && r.first !== undefined) cells.push(w.word + " /" + w.ipa + "/ first " + r.first + "% best " + r.best + "%"); });
+    if (cells.length === 3) cells.push("nothing recorded yet");
     $("readReport").value = cells.join("\t");
     $("clips").innerHTML = Object.keys(st.clip).map((k) => '<p class="note">' + esc(k) + ': <audio controls preload="none" src="' + st.clip[k] + '"></audio></p>').join("");
   }
-  function redraw() { drawLists(); chart(); feedback(); report(); }
 
   $("readView").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || b.disabled) return;
+    if (b.dataset.sel) { sel = b.dataset.sel; draw(); mouth(); return; }
     if (b.dataset.rec) {
       if (rec) { rec.stop(); return; }
       const word = b.dataset.rec, isCal = READ.calib.some((c) => c.word === word);
-      if (!isCal) sel = word;
       record(word, (m, url) => {
         m = m || { why: "novowel" };
         if (isCal) {
           if (m.F1) { st.cal[word] = { F1: m.F1, F2: m.F2 }; delete st.calMsg[word]; } else st.calMsg[word] = WHY[m.why] || WHY.novowel;
         } else {
-          const r = st.res[word] = st.res[word] || {};
+          const r = st.res[word] = st.res[word] || {}, w = W(word), map = mapper();
           if (url) st.clip[word] = url;
-          const map = mapper();
-          if (m.F1 && map) {
-            const [x, y] = map(m.F1, m.F2), pct = score(READ.words.find((v) => v.word === word).ipa, x, y);
-            Object.assign(r, { x, y, last: pct, best: Math.max(r.best || 0, pct), msg: null });
+          if (m.F1 && map && (!w.dip || (m.start && m.end))) {
+            r.p = w.dip ? [map(m.start.F1, m.start.F2), map(m.end.F1, m.end.F2)] : [map(m.F1, m.F2)];
+            const pct = score(w, r.p);
+            Object.assign(r, { last: pct, best: Math.max(r.best || 0, pct), msg: null });
             if (r.first === undefined) r.first = pct;
-          } else r.msg = WHY[m.why] || WHY.novowel;
+          } else r.msg = WHY[m.F1 ? "noglide" : m.why] || WHY.novowel;
         }
-        persist(); redraw(); mouth();
+        persist(); draw(); mouth();
       });
       return;
     }
     if (b.dataset.model) {
-      sel = b.dataset.model;
-      const w = READ.words.find((v) => v.word === sel), [x, y] = READ.vowels[w.ipa];
-      if (S.ctl && window.MouthVoice) S.ctl.pose(MouthVoice.articAt(x, y), "The model's /" + w.ipa + "/ in " + w.word);
+      const w = W(b.dataset.model);
       S.sayModel(w.say, 0.5).catch(() => {});
-      drawLists(); chart(); feedback(); return;
+      const save = st.res[sel]; st.res[sel] = null; mouth(); st.res[sel] = save;   // show the model's mouth
+      return;
     }
-    if (b.dataset.play) { sel = b.dataset.play; new Audio(st.clip[sel]).play().catch(() => {}); redraw(); mouth(); return; }
+    if (b.dataset.play) { new Audio(st.clip[sel]).play().catch(() => {}); mouth(); return; }
   });
   $("readCopy").addEventListener("click", () => { $("readReport").select(); (navigator.clipboard ? navigator.clipboard.writeText($("readReport").value) : Promise.reject()).catch(() => document.execCommand("copy")); });
-  document.addEventListener("tasktab", (e) => { if (e.detail === "readView") { redraw(); mouth(); } });
-  redraw();
-  window.__read = { measure, mapper, score, st, SR, VP, chartSpot, set(o) { if (o.order) ORDER = o.order; if (o.bw) BW = o.bw; } };
+  document.addEventListener("tasktab", (e) => { if (e.detail === "readView") { draw(); mouth(); } });
+  draw();
+  window.__read = { measure, mapper, score, st, SR, VP, DP, W, set(o) { if (o.order) ORDER = o.order; if (o.bw) BW = o.bw; } };
 })();
 </script>
 </body>
