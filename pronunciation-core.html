@@ -283,8 +283,8 @@
 
 <footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays a computer voice, and each sound's panel has your teacher's recording to copy. The voice, and the mouth drawn with the charts and consonants, come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram (consonants then play the teacher's recording). Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
-<script src="pronunciation-mouth/voice.js?v=20261215-view-3"></script>
-<script src="pronunciation-mouth/view.js?v=20261215-view-4"></script>
+<script src="pronunciation-mouth/voice.js?v=20261215-view-7"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-view-6"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.
@@ -827,12 +827,22 @@ document.addEventListener("pointerdown",e=>{
   if(window.MouthVoice) MouthVoice.preload();
   if(window.MouthView) MouthView.load();
 },{passive:true});
+/* her recordings: short vowels ~0.25 s, long ones ~0.45–0.7 s; a little longer here, to watch */
+const vowelMs=o=>/ː/.test(o.s)?650:350;
 function playVowelAt(x,y,ms=650){
   const v=makeVoice(); v.set(x,y,.001);
   const f=faceOf("vowelChart"); if(f) f.set(x,y);
   setTimeout(()=>{ v.stop(); if(f) f.idle(); },ms);
 }
-function playDip(d0){ const d=accDip(d0); const v=makeVoice(); v.glide(d.from[0],d.from[1],d.to[0],d.to[1],620); setTimeout(()=>v.stop(),700); flyDot(d); }
+/* a diphthong, paced for watching: hold the first vowel, glide, hold the last */
+const DIP_HOLD_A=200, DIP_GLIDE=950, DIP_HOLD_B=260;
+function playDip(d0){
+  const d=accDip(d0), v=makeVoice();
+  v.set(d.from[0],d.from[1],.001);
+  setTimeout(()=>v.glide(d.from[0],d.from[1],d.to[0],d.to[1],DIP_GLIDE),DIP_HOLD_A);
+  setTimeout(()=>v.stop(),DIP_HOLD_A+DIP_GLIDE+DIP_HOLD_B);
+  flyDot(d);
+}
 function flyDot(d0){
   const d=d0.showSym?d0:accDip(d0);
   const el=document.getElementById("dipChart"); const dot=el&&el.querySelector(".glidedot");
@@ -842,18 +852,18 @@ function flyDot(d0){
     x.classList.remove("show"); x.style.strokeDashoffset=1;
   });
   if(path) path.classList.add("show");
-  const t0=performance.now(), dur=620;
+  const t0=performance.now()+DIP_HOLD_A, dur=DIP_GLIDE;
   const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
   const face=faceOf("dipChart");
   const step=now=>{
-    const k=Math.min(1,(now-t0)/dur), e=ease(k);
+    const k=Math.max(0,Math.min(1,(now-t0)/dur)), e=ease(k);
     const px=d.from[0]+(d.to[0]-d.from[0])*e, py=d.from[1]+(d.to[1]-d.from[1])*e;
     dot.style.display="block";
     dot.style.left=cpx(px)+"%"; dot.style.top=py+"%";
     if(face) face.set(px,py);
     if(path) path.style.strokeDashoffset=1-e;
     if(k<1) requestAnimationFrame(step);
-    else { setTimeout(()=>dot.style.display="none",250); if(face) face.idle(); }
+    else setTimeout(()=>{ dot.style.display="none"; if(face) face.idle(); },DIP_HOLD_B);
   };
   requestAnimationFrame(step);
 }
@@ -1045,13 +1055,26 @@ function cutCtl(panelId){
    "ɑCɑ" through its own speech planner — silently by default, because the sound students
    should copy is the teacher's recording; "Hear the model" plays it once out loud */
 const consIPA=o=>o.s.replace(/\//g,"").replace(/^r$/,"ɹ");
+/* how the model says each consonant, matched to the teacher's recordings (Phonics sound bank,
+   measured Dec 2026: pronunciation-mouth/HANDOVER.md): voiceless stops clipped with no vowel,
+   voiced stops with a little schwa, everything else held; rate = the planner's speed that gives
+   her length; hp = the high-pass that gives her crisp /p t k tʃ/ */
+const CONS_SAY={
+  "/p/":{ipa:"p",rate:.67,hp:300}, "/b/":{ipa:"bə",rate:1.54}, "/t/":{ipa:"t",rate:1.04,hp:300},
+  "/d/":{ipa:"də",rate:1.57}, "/k/":{ipa:"k",rate:.78,hp:300}, "/g/":{ipa:"gə",rate:1.49},
+  "/tʃ/":{ipa:"tʃ",rate:1.49,hp:300}, "/dʒ/":{ipa:"dʒə",rate:1.49},
+  "/f/":{ipa:"fː",rate:.37}, "/v/":{ipa:"vː",rate:.16}, "/θ/":{ipa:"θː",rate:.47}, "/ð/":{ipa:"ðː",rate:.16},
+  "/s/":{ipa:"sː",rate:.38}, "/z/":{ipa:"zː",rate:.26}, "/ʃ/":{ipa:"ʃː",rate:.37}, "/ʒ/":{ipa:"ʒː",rate:.28},
+  "/h/":{ipa:"h",rate:.63}, "/m/":{ipa:"mː",rate:.22}, "/n/":{ipa:"nː",rate:.16}, "/ŋ/":{ipa:"ŋː",rate:.16},
+  "/l/":{ipa:"lː",rate:.28}, "/r/":{ipa:"ɹː",rate:.27}, "/w/":{ipa:"w",rate:.63}
+};
+const consSay=o=>CONS_SAY[o.s]||{ipa:consIPA(o),rate:.5};
 function consDiagram(o){
   if(!mouthViewOn()) return mouthDiagram(o.p);
-  const w=`ɑ${consIPA(o)}ɑ`;
   return `<div class="cutaway cons-cut" id="consCut"></div>
     <div class="cons-cut-btns"><button class="btn" data-cons-hear="${esc(o.s)}">🔊 Hear it again</button>
-      <button class="btn" data-cons-show="${esc(o.s)}">▶ Show the movement, silent</button></div>
-    <p class="novid">A computer model of a mouth and voice saying “${esc(w)}”.</p>`;
+      <button class="btn" data-cons-show="${esc(o.s)}">▶ Slow motion, silent</button></div>
+    <p class="novid">A computer model of a mouth and voice, matched to the length and pitch of your teacher's recording.</p>`;
 }
 let consCtl=null, consRun=0, consTapAudible=false;
 function consDemo(o,audible){
@@ -1059,14 +1082,15 @@ function consDemo(o,audible){
   if(!panel||!window.MouthView||!window.MouthVoice) return;
   if(!consCtl||consCtl.panel!==panel){ if(consCtl) consCtl.destroy(); consCtl=MouthView.attach(panel,{crop:MouthView.cropFor(o.p)}); }
   else consCtl.setCrop(MouthView.cropFor(o.p));
-  const run=++consRun, w=`ɑ${consIPA(o)}ɑ`;
+  const run=++consRun, say=consSay(o), held=/ː$/.test(say.ipa);
   const quiet=`${o.s} · the model's mouth`;
-  consCtl.label(audible?`${o.s} · the model says “${w}”`:`${o.s} · the movement, silent`);
-  MouthView.plan(w).then(p=>{
+  consCtl.label(audible?`${o.s} · the model says it`:`${o.s} · slow motion, silent`);
+  /* out loud: at the teacher's length. Silent: a quick sound in slow motion, twice over */
+  MouthView.plan(say.ipa,{rate:audible||held?say.rate:Math.max(.16,say.rate*.4)}).then(p=>{
     let left=audible?1:2;
     const go=()=>{
       if(run!==consRun||!document.getElementById("consCut")) return;
-      MouthVoice.say(audioCtx(),p,{muted:!audible}).then(()=>{
+      MouthVoice.say(audioCtx(),p,{muted:!audible,highpass:say.hp}).then(()=>{
         if(run!==consRun) return;
         if(--left>0) setTimeout(go,300); else consCtl.label(quiet);
       },()=>consCtl.label("The mouth model is off on this device."));
@@ -1327,7 +1351,7 @@ document.addEventListener("click",e=>{
        vowels only, so without the mouth model a consonant plays the teacher's recording */
     if(o){
       if(DIPHTHONGS.includes(o)) playDip(o);
-      else if(VOWELS.includes(o)){ if(!ph.closest(".vowel-inner")){ const a=accVowel(o); playVowelAt(a.x,a.y); } }
+      else if(VOWELS.includes(o)){ if(!ph.closest(".vowel-inner")){ const a=accVowel(o); playVowelAt(a.x,a.y,vowelMs(o)); } }
       else if(mouthViewOn()) consTapAudible=true;
       else playRec(o.s);
     }
@@ -1356,7 +1380,7 @@ document.addEventListener("click",e=>{
     return;
   }
   const pv=e.target.closest("[data-play-vowel]");
-  if(pv){ const v0=VOWELS.find(x=>x.s===pv.dataset.playVowel); if(v0){ const v=accVowel(v0); playVowelAt(v.x,v.y); } return; }
+  if(pv){ const v0=VOWELS.find(x=>x.s===pv.dataset.playVowel); if(v0){ const v=accVowel(v0); playVowelAt(v.x,v.y,vowelMs(v0)); } return; }
   const pd=e.target.closest("[data-play-dip]");
   if(pd){ const d=DIPHTHONGS.find(x=>x.s===pd.dataset.playDip); if(d) playDip(d); return; }
   if(e.target.id==="copyAssign"){
@@ -1508,7 +1532,8 @@ let dragVoice=null, suppressClick=false;
     /* a diphthong chip: hold off — a plain tap plays the whole glide (on click); the
        synth only starts here if this becomes a drag. A vowel chip sounds at once */
     const deferred=!!(chip&&ch.id==="dipChart");
-    dragVoice={v:deferred?null:makeVoice(),id:e.pointerId,at:{x,y}};
+    const vo=sym&&find(sym);
+    dragVoice={v:deferred?null:makeVoice(),id:e.pointerId,at:{x,y},minMs:vo&&VOWELS.includes(vo)?vowelMs(vo):450};
     downAt=[e.clientX,e.clientY]; t0=performance.now(); suppressClick=false;
     if(dragVoice.v) dragVoice.v.set(x,y,.001);
     moveDot(ch,x,y,true);
@@ -1527,8 +1552,8 @@ let dragVoice=null, suppressClick=false;
   });
   const end=e=>{
     if(!dragVoice||e.pointerId!==dragVoice.id) return;
-    const v=dragVoice.v, held=performance.now()-t0;
-    if(v){ if(held<350) setTimeout(()=>v.stop(),380-held); else v.stop(); }
+    const v=dragVoice.v, held=performance.now()-t0, min=dragVoice.minMs;
+    if(v){ if(held<min-50) setTimeout(()=>v.stop(),min-held); else v.stop(); }   /* a tap lasts as long as the teacher's vowel */
     dragVoice=null;
     if(chart){ moveDot(chart,0,0,false); const f=faceOf(chart); if(f) f.idle(); }
     if(redrawWaiting){ redrawWaiting=false; refreshChartMode(); }

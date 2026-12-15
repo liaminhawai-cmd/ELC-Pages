@@ -78,6 +78,10 @@ class MouthProcessor extends AudioWorkletProcessor {
     if (m.plan) {
       const bytes = new Uint8Array(m.plan);
       new Uint8Array(x.memory.buffer, x.engine_records(h), bytes.length).set(bytes);
+      // planned speech breathes for itself: close the chart voice's gate first, or a chart
+      // voice that was cut off mid-sound (its stop message no longer gets through) would
+      // keep voicing after the plan ends
+      x.engine_set_gate(h, 0); this.gate = 0;
       x.engine_schedule(h, m.n, typeof m.lead === "number" ? m.lead : 0.05, 1);
       this.mute = !!m.mute; this.speaking = true;
     }

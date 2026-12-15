@@ -34,10 +34,13 @@
   /* DATA END */
 
   const BODY = { female: 0, child: 0 };   // the adult male body: the closest of the engine's voices to real speakers so far
-  const F0_START = 130, F0_REST = 112;    // Hz: a slight fall, as the simple synth does
+  const F0_START = 145, F0_REST = 125;    // Hz: a slight fall, at the teacher's pitch (her recordings: ~115–150 Hz)
   const GAIN = 0.35;
 
-  let status = "idle", reason = "", wasm = null, loadP = null, nodeP = null, nodeCtx = null, node = null;
+  let status = "idle", reason = "", wasm = null, loadP = null, nodeP = null, nodeCtx = null, node = null, hpf = null;
+  /* the model's voiceless stops come out with a low thump the teacher's recordings don't have;
+     a 300 Hz high-pass while saying /p t k tʃ/ matches her spectrum (measured), off otherwise */
+  const setHighpass = (ctx, hz) => { if (hpf) hpf.frequency.setValueAtTime(hz || 10, ctx.currentTime); };
   let owner = 0, rhotic = false, strikes = 0;
   const listeners = new Set();
   const setStatus = (s, why) => { status = s; reason = why || ""; listeners.forEach((f) => { try { f(status, reason); } catch (_) {} }); };
@@ -100,7 +103,9 @@
         const n = new AudioWorkletNode(ctx, "elc-mouth", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { module: wasm, body: BODY } });
         const g = ctx.createGain();
         g.gain.value = GAIN;
-        n.connect(g).connect(ctx.destination);
+        hpf = ctx.createBiquadFilter();
+        hpf.type = "highpass"; hpf.frequency.value = 10; hpf.Q.value = Math.SQRT1_2;
+        n.connect(hpf).connect(g).connect(ctx.destination);
         n.port.onmessage = (e) => fromWorklet(e.data);
         n.onprocessorerror = () => giveUp("it stopped working");
         if (teleFns.size) n.port.postMessage({ telemetry: true });
@@ -135,6 +140,7 @@
     const start = () => {
       if (started) return;
       started = true;
+      setHighpass(ctx, 0);
       send({ source: { f0: F0_START, glide: 0.02, voiced: true }, gate: 1 });
       setTimeout(() => send({ source: { f0: F0_REST, glide: 0.5 } }), 90);
     };
@@ -178,6 +184,7 @@
     ++owner;                         // a chart voice still holding on lets go
     const muted = !!(opts && opts.muted);
     return ensureNode(ctx).then((n) => {
+      setHighpass(ctx, opts && opts.highpass);
       const copy = planned.records.slice(0);
       n.port.postMessage({ plan: copy, n: planned.n, lead: 0.05, mute: muted }, [copy]);
       return new Promise((ok) => setTimeout(ok, (planned.end + 0.08) * 1000));

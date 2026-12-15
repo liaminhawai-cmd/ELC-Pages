@@ -40,7 +40,11 @@
   const enc = new TextEncoder(), dec = new TextDecoder();
   const TELE_FRESH_MS = 160;
   const SLOW_MS = 9;          // average ms per frame above which the glow pass is dropped
-  const EASE = 0.3;           // per 60 Hz frame, towards the target shape
+  /* pace, slow enough to watch (the teacher asked for slower, steadier demos) */
+  const TAU = 0.11;           // s: how quickly the drawing follows a new shape
+  const TELE_TAU = 0.05;      // s: glide between the engine's telemetry updates (they arrive
+                              //    ~60 times a second, out of step with the screen: snapping jerks)
+  const IDLE_HOLD_MS = 250;   // hold the shape a moment after the sound before relaxing
   const CAPTION_PX = 30;      // strip at the bottom of the panel kept clear for the words
   const reduced = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -130,13 +134,14 @@
     }
     return { records: buf, n };
   }
-  /* "ɑsɑ" etc. through CHIMERA's own speech planner, slowed so the movement can be watched */
+  /* "ɑsɑ" etc. through CHIMERA's own speech planner, slowed so the movement can be watched
+     (rate 0.4: about a second for "ɑCɑ", against ~0.45 s at a normal speaking rate) */
   function plan(ipa, opts) {
     return load().then(() => {
       const segs = engineCall("tokenizeIpa", { text: ipa });
       const p = engineCall("planPhrases", {
         phrases: [{ segments: segs, intonation: "statement", pause: 0 }],
-        options: { body: BODY, t0: 0, rate: (opts && opts.rate) || 0.6, f0: 120, englishSpeech: true },
+        options: { body: BODY, t0: 0, rate: (opts && opts.rate) || 0.4, f0: (opts && opts.f0) || 145, englishSpeech: true },
       });
       const w = writeGestures(p.gestures);
       return { records: w.records, n: w.n, end: p.end };
@@ -170,7 +175,7 @@
     const canvas = panel.querySelector("canvas"), cap = panel.querySelector(".mv-cap");
     const ctx = canvas.getContext("2d");
     let r = null, glow = null, w = 0, h = 0, dpr = 1, raf = 0, last = 0, settledAt = 0;
-    let cur = null, tgt = null, at = null, speaking = false, words = null;
+    let cur = null, tgt = null, at = null, speaking = false, words = null, idleTimer = 0;
     let ema = 0, frames = 0, useGlow = true, dead = false;
     let lastTele = null, teleAt = 0, teleFrames = 0, physics = true, visible = false, unsubTele = null, slowFrames = 0;
 
@@ -271,11 +276,15 @@
       let move = 0;
       if (tele) {
         const a = lib.VoiceModel.articFromArray(tele.t.artic);
-        if (!cur) cur = a; else Object.assign(cur, a);
+        if (!cur) cur = a;
+        else {
+          const k = reduced() ? 1 : 1 - Math.exp(-dt / TELE_TAU);
+          for (const key in a) cur[key] += (a[key] - cur[key]) * k;
+        }
       } else {
         const goal = tgt || rest;
         if (!cur) cur = Object.assign({}, goal);
-        const k = reduced() ? 1 : 1 - Math.pow(1 - EASE, dt * 60);
+        const k = reduced() ? 1 : 1 - Math.exp(-dt / TAU);
         for (const key in goal) {
           const d = goal[key] - cur[key];
           cur[key] += d * k;
@@ -308,11 +317,16 @@
       set(x, y) {
         const M = window.MouthVoice;
         if (!M) return;
+        clearTimeout(idleTimer);
         tgt = M.articAt(x, y); at = { x, y }; words = null; speaking = true;
         caption(); ctl.kick();
       },
-      idle() { tgt = null; at = null; words = null; speaking = false; caption(); ctl.kick(); },
+      idle() {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => { tgt = null; at = null; words = null; speaking = false; caption(); ctl.kick(); }, IDLE_HOLD_MS);
+      },
       pose(articulation, text) {
+        clearTimeout(idleTimer);
         tgt = Object.assign({}, rest || {}, articulation); at = null; words = text || null; speaking = true;
         caption(); ctl.kick();
       },

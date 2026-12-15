@@ -76,7 +76,7 @@ const center = async (page, sel) => { const b = await (await page.$(sel)).boundi
     const fr0 = await page.evaluate(() => cutCtls.dipCut.frames);
     await page.click('#dipChips [data-dp="1"]');
     const caps = [];
-    for (let k = 0; k < 4; k++) { await wait(130); caps.push(await page.textContent("#dipCut .mv-cap")); }
+    for (let k = 0; k < 11; k++) { await wait(130); caps.push(await page.textContent("#dipCut .mv-cap")); }   // hold, then a ~1 s glide
     const moving = new Set(caps.filter((c) => c !== "Resting"));
     const fr1 = await page.evaluate(() => cutCtls.dipCut.frames);
     ok(moving.size >= 2 && fr1 > fr0 + 10, "a diphthong chip glides the mouth through the sound", JSON.stringify(caps));

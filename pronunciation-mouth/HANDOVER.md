@@ -77,6 +77,35 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
 should drop the glow, then the air, then fall back to the hand-drawn head if the voice
 itself is too slow).
 
+## Matching the teacher's recordings (Dec 2026, asked for)
+
+The teacher asked: consonants on their own (no "ɑCɑ"), a little schwa only where needed, and
+"listen to my audio and match it". Her recordings (Phonics `recordings/au/phonemes/<id>.mp3`)
+were measured, not listened to (`build/teacher-match/`):
+
+- `analyse-recs.js` — length, a run summary (silence / hiss / voiced / vowel-like) and pitch.
+  Her pitch is ~145 Hz (vowels ~115–150), so the model keeps its adult body; `voice.js` vowels
+  now fall 145 → 125 Hz and planned speech uses f0 145.
+- `calib.js` (with `lab.js`, the engine in Node) — her style: voiceless stops clipped with no
+  vowel (/p t k tʃ h/), voiced stops with a little schwa (/bə də gə dʒə/; a lone /b/ comes out
+  as /p/), everything else held (/sː mː lː/…), and the planner rate searched until the model
+  is as long as her recording (capped at 1.1 s; /s/ matched to its 540 ms hiss, the rest of
+  that file is breath). The result is `CONS_SAY` in `pronunciation-core.html`.
+- Her voiceless stops have almost no energy below 350 Hz; the model's had a low thump, so
+  `voice.js` puts a 300 Hz high-pass in the audio path while saying /p t k tʃ/ (`hp` in
+  `CONS_SAY`), off otherwise.
+- Vowel taps last like hers: short vowels 350 ms, long (ː) 650 ms (`vowelMs`).
+- Fixed on the way: planned speech now closes the chart voice's gate first, or a vowel cut off
+  by a consonant tap kept sounding forever.
+- **In progress: diphthong paths from her recordings** (`formants.js`: LPC formant tracks,
+  her 12 single vowels fitted onto the chart, her diphthongs pushed through the fit). Starts
+  are reliable (her "day" starts much more open than the chart's, as Aussie [æɪ] does); glide
+  ends needed a per-diphthong rule and a warp so her own vowels land exactly on the chart.
+- **Also asked ("either or"): play her recording with the mouth moving in time** — not done
+  yet. Idea: on the recording's `playing` event, run the silent plan at the `CONS_SAY` rate
+  (same length as hers) from her recording's sound onset; vowels hold their pose over the
+  recording; diphthongs glide over it.
+
 ## Ideas not done (ask the teacher first)
 
 - The Phonics trainer still draws the hand-drawn diagram (`Phonics/anatomy.js`); bringing
@@ -97,6 +126,7 @@ itself is too slow).
 | `test/cutaway-test.js` | The mouth view in the hub (layout, drawing, captions, fallbacks). |
 | `test/bundle-check.js` | Loads the engine + `cutaway.js` in Chromium and draws one pose. |
 | `test/tap-test.js` | Taps play the computer voice, not the recording; the recording is in the panel and plays when asked (serves a stand-in manifest and tone, since the real recordings are on the Phonics site). |
+| `build/teacher-match/` | Scripts that measured the teacher's recordings and matched the model to them (see "Matching the teacher's recordings"). |
 | `test/probe.js` | Test-only audio tap (what reaches the speakers), shared by the browser tests. |
 | `test/hub-test.js` | The voice tests (31 checks). |
 | `test/smoke.js` | Every tab of the hub still works. |

@@ -91,6 +91,13 @@ async function tapChip(page, sel) {
   ok(await page.evaluate(() => !!document.querySelector('#detail .recbox audio[src*="sun.wav"]')), "its panel has the teacher's recording");
   await wait(1500);
 
+  // just the consonant, like the teacher's recording: /g/ is a short "G", not "ah-G-ah"
+  await page.click('#tab-cons .ph[data-s="/g/"]');
+  let on = 0, heard = false; const trace = [];
+  for (let t = 0; t < 1600; t += 30) { const pk = (await page.evaluate(() => window.__level())).peak; trace.push(pk.toFixed(3)); if (pk > 0.004) { on += 30; heard = true; } await wait(30); }
+  ok(heard && on < 560, "/g/ is said on its own, about as long as the teacher's (~0.25 s)", on + " ms sounding" + (on >= 560 ? " · " + trace.join(" ") : ""));
+  await wait(600);
+
   // Simple voice: vowels use the simple synth; consonants have no synth, so the recording plays
   await page.click('[data-tab="vow"]');
   await page.click('#tab-vow [data-voice="simple"]');
