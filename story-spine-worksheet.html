@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<!--
+  Story Spine worksheet, ELC version. Printed A4, 4 pages.
+  Reads story-spine-words.js (beside this file) for the Vietnamese and Chinese
+  key words: SS_STEMS, SS_WORDS, SS_LANGS. Edit the words there, not here.
+  The English is copied from Bone-Sparrow/StorySpine.html (SPINE, JOBS,
+  EDWARD.line, SNOW.line and the "what" of each write slide).
+  story-spine-worksheet.pdf is printed from this file with Edge headless:
+  msedge --headless --disable-gpu --no-pdf-header-footer --print-to-pdf=story-spine-worksheet.pdf file:///.../story-spine-worksheet.html
+-->
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story spine worksheet</title>
+<style>
+@page { size: A4; margin: 12mm; }
+:root { --maroon:#8C072D; --tint:#F7F0F1; --ink:#212121; --grey:#5F5A5B; --rule:#8A7F81; --cell:#B9AEB0; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; background: #fff; color: var(--ink);
+  font-family: "Segoe UI", "Microsoft YaHei", "Microsoft JhengHei", Arial, sans-serif; font-size: 10pt; }
+.sheet { width: 186mm; margin: 0 auto; }
+.page { break-after: page; }
+.page:last-child { break-after: auto; }
+
+/* translations: smaller and grey, so the English leads */
+.tr { display: block; font-weight: 400; font-style: normal; color: var(--grey); font-size: 7.5pt; line-height: 1.35; margin-top: .6mm; }
+.tr .seg { white-space: nowrap; }
+.tr .dot { padding: 0 1.5mm; color: var(--cell); }
+:lang(vi) { font-family: "Segoe UI", Arial, sans-serif; }
+:lang(zh-Hans) { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif; }
+:lang(zh-Hant) { font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", "Segoe UI", sans-serif; }
+
+/* page 1 */
+.who { display: flex; gap: 3mm; align-items: baseline; font-size: 8.5pt; font-weight: 600; color: var(--grey); margin-top: 2mm; }
+.who span.blank { border-bottom: .3mm solid var(--rule); height: 4mm; }
+h1, h2 { color: var(--maroon); margin: 0; }
+h1 { font-size: 20pt; font-weight: 700; margin-top: 4mm; }
+.lead { color: var(--grey); font-size: 9pt; margin: .5mm 0 4mm; }
+.warm { display: grid; grid-template-columns: 98mm 1fr; column-gap: 4mm; }
+.warm .tr { font-size: 7pt; }
+.warm .stem { color: var(--maroon); font-weight: 700; font-size: 11pt; padding-top: 4mm; padding-left: 2mm; }
+.warm .stem .n { display: inline-block; width: 5mm; }
+.warm .stem .tr { padding-left: 5mm; }
+.warm .lines { padding-bottom: 2mm; }
+.warm .lines div { height: 11mm; border-bottom: .3mm solid var(--rule); }
+
+.keys { margin-top: 5mm; border: .3mm solid var(--cell); background: var(--tint); padding: 2.5mm 3mm; }
+.keys h2 { font-size: 10.5pt; margin-bottom: 1.5mm; }
+.keys .cols { display: flex; gap: 6mm; }
+.keys table { border-collapse: collapse; flex: 1; font-size: 8pt; }
+.keys th { text-align: left; color: var(--maroon); font-weight: 600; font-size: 7.5pt; padding: 0 1.5mm 1mm 0; }
+.keys td { padding: .7mm 1.5mm .7mm 0; border-top: .2mm solid var(--cell); vertical-align: top; }
+.keys td:first-child { font-weight: 700; }
+
+/* page 2 table */
+h2.big { font-size: 13.5pt; margin-bottom: 2mm; }
+table.cmp { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.3; }
+.cmp th, .cmp td { border: .3mm solid var(--cell); padding: .9mm 2mm; vertical-align: top; text-align: left; }
+.cmp thead th { background: var(--tint); color: var(--maroon); font-weight: 700; }
+.cmp tbody th { color: var(--maroon); font-weight: 700; width: 54mm; }
+.cmp thead th.langs { font-weight: 400; }
+.cmp tbody th .n { display: inline-block; width: 4mm; }
+.cmp .tr { font-size: 7pt; }
+.credit { font-style: italic; color: var(--grey); font-size: 7.5pt; margin-top: 1mm; }
+.title { margin: 5mm 0 3mm; font-size: 10pt; display: flex; gap: 2mm; align-items: baseline; }
+.title .blank { flex: 1; border-bottom: .3mm solid var(--rule); height: 4mm; }
+
+/* writing boxes: never split one across pages */
+.box { break-inside: avoid; page-break-inside: avoid; margin-bottom: 4mm; }
+.box .head { background: var(--tint); border-bottom: .5mm solid var(--maroon); padding: 1.8mm 2mm 1.5mm; }
+.box .row { display: grid; grid-template-columns: 62mm 1fr; align-items: baseline; }
+.box .stem { color: var(--maroon); font-weight: 700; font-size: 12pt; }
+.box .stem .n { display: inline-block; width: 5.5mm; }
+.box .what { font-style: italic; color: var(--grey); font-size: 9pt; }
+.box .tr { padding-left: 5.5mm; }
+.box .lines div { height: 9mm; border-bottom: .3mm solid var(--rule); }
+.brk { break-before: page; }
+
+@media screen { body { background: #eee; } .sheet { background: #fff; padding: 12mm; width: 210mm; margin: 4mm auto; } }
+@media screen and (max-width:860px) { .sheet { width: auto; padding: 4mm; margin: 0; } }
+</style>
+<script src="story-spine-words.js"></script>
+</head>
+<body>
+<main class="sheet" id="sheet"></main>
+<script>
+/* ===== CONTENT (English copied from Bone-Sparrow/StorySpine.html) ===== */
+const SPINE = ["Once upon a time…","Every day…","Until one day…","Because of that…",
+               "Because of that…","Until finally…","And ever since then…"];
+const JOBS = [["Who and where","Who and where"],
+              ["Usually… / Normally…","Usually"],
+              ["But this time… / Then…","But this time"],
+              ["Because of that…","Because of that"],
+              ["Because of that…","Because of that"],
+              ["Until finally…","Until finally"],
+              ["Now… / Since then…","Now"]];
+const WHAT = ["Who is your character? Where are they? Show them doing something.",
+              "What usually happens? How does your character feel about it?",
+              "What is different this time? Show the moment it happens.",
+              "What happens because of that? What does your character do?",
+              "What happens because of that? Make it bigger or harder.",
+              "How does it end? Show the biggest moment.",
+              "What is different now? Show it."];
+const EDWARD = { title:"Edward Scissorhands", credit:"Edward Scissorhands, Tim Burton (1990)", line:[
+  "A boy with scissors for hands lived alone in a dark mansion on a hill.",
+  "Usually he clipped the hedges in the garden into shapes that nobody saw.",
+  "Then Peg the Avon lady knocked on the door and took him home to the suburb.",
+  "Because of that, the neighbours lined up for his hedge shapes and haircuts.",
+  "Because of that, jealous Jim tricked him and turned the town against him.",
+  "Until finally, an angry crowd chased him back up the hill to the mansion.",
+  "Since then, snow falls on the town, from the ice he carves alone on the hill."] };
+const SNOW = { title:"Snow White", credit:"Brothers Grimm, Little Snow-white", line:[
+  "Snow White was alone in the dwarfs’ cottage in the forest.",
+  "Usually the dwarfs went to the mountains each day and told her to let no one in.",
+  "But this time a country woman knocked, selling apples. It was the queen in disguise.",
+  "Because of that, Snow White would not open the door, so the woman cut an apple and ate the white half to show it was safe.",
+  "Because of that, Snow White reached out for the red half.",
+  "Until finally, she took one bite and fell to the ground.",
+  "Now the queen went home, and her mirror said she was the fairest at last."] };
+const LINES_PER_BOX = 7, MORE_ROOM_LINES = 10;
+/* Words kept off page 1, which is used before the lesson names the story spine. */
+const NOT_ON_PAGE_1 = ["story spine"];
+/* ===================================================================== */
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const lines = n => `<div class="lines">${"<div></div>".repeat(n)}</div>`;
+
+/* One line of three translations, each language kept whole. The bar, not a dot,
+   separates them: the Traditional font centres its full-width comma, which a
+   dot would look like. bare = no language names (the table names them once). */
+const SEP = `<span class="dot">|</span>`;
+function trLine(t, bare) {
+  if (!t) return "";
+  return `<span class="tr">` + SS_LANGS.map(([code, label]) =>
+    `<span class="seg" lang="${code}">${bare ? "" : esc(label) + ": "}${esc(t[code])}</span>`).join(SEP) + `</span>`;
+}
+/* The table uses the short labels ("Usually", "Now"). They have no key of their
+   own, so take the first option of the full stem and drop its trailing dots. */
+function shortTr(full) {
+  const t = SS_STEMS[full]; if (!t) return null;
+  const o = {};
+  for (const [code] of SS_LANGS) o[code] = t[code].split(" / ")[0].replace(/[…]+$/, "");
+  return o;
+}
+
+let h = "";
+/* page 1: warm-up */
+h += `<section class="page">
+<div class="who"><span>Name</span><span class="blank" style="flex:4"></span><span>Class</span><span class="blank" style="flex:1.3"></span><span>Date</span><span class="blank" style="flex:2"></span></div>
+<h1>Warm-up</h1>
+<p class="lead">With your partner, out loud. One line each, taking turns. Jot each line after you tell it.</p>
+<div class="warm">` +
+SPINE.map((s, k) => `<div class="stem"><span class="n">${k+1}</span>${esc(s)}${trLine(SS_STEMS[s])}</div>${lines(2)}`).join("") +
+`</div>`;
+const words = Object.keys(SS_WORDS).filter(w => !NOT_ON_PAGE_1.includes(w));
+const half = Math.ceil(words.length / 2);
+const keyTable = list => `<table><thead><tr><th></th>` + SS_LANGS.map(([c, l]) => `<th lang="${c}">${esc(l)}</th>`).join("") +
+  `</tr></thead><tbody>` + list.map(w => `<tr><td>${esc(w)}</td>` +
+  SS_LANGS.map(([c]) => `<td lang="${c}">${esc(SS_WORDS[w][c])}</td>`).join("") + `</tr>`).join("") + `</tbody></table>`;
+h += `<div class="keys"><h2>Key words</h2><div class="cols">${keyTable(words.slice(0, half))}${keyTable(words.slice(half))}</div></div></section>`;
+
+/* page 2: the comparison, title, boxes 1 and 2; page 3: boxes 3 to 5; page 4: 6, 7, more room */
+const box = k => `<div class="box"><div class="head"><div class="row"><span class="stem"><span class="n">${k+1}</span>${esc(JOBS[k][0])}</span><span class="what">${esc(WHAT[k])}</span></div>${trLine(SS_STEMS[JOBS[k][0]])}</div>${lines(LINES_PER_BOX)}</div>`;
+h += `<section class="page"><h2 class="big">A story spine: two stories, same seven steps</h2>
+<table class="cmp"><thead><tr><th class="langs">${trLine(Object.fromEntries(SS_LANGS), true)}</th><th>${esc(EDWARD.title)}</th><th>${esc(SNOW.title)}: one knock at one door</th></tr></thead><tbody>` +
+JOBS.map((j, k) => `<tr><th><span class="n">${k+1}</span>${esc(j[1])}${trLine(shortTr(j[0]), true)}</th><td>${esc(EDWARD.line[k])}</td><td>${esc(SNOW.line[k])}</td></tr>`).join("") +
+`</tbody></table><div class="credit">${esc(EDWARD.credit)}. ${esc(SNOW.credit)}.</div>
+<div class="title"><span>Title</span><span class="blank"></span></div>` + box(0) + box(1) + `</section>`;
+h += `<section class="page">` + box(2) + box(3) + box(4) + `</section>`;
+h += `<section class="page">` + box(5) + box(6) +
+  `<div class="box"><div class="head"><div class="row"><span class="stem">More room</span></div></div>${lines(MORE_ROOM_LINES)}</div></section>`;
+document.getElementById("sheet").innerHTML = h;
+</script>
+</body>
+</html>
