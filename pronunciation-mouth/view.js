@@ -24,6 +24,20 @@
      through it, and noise shows where it hisses — from the engine's own telemetry */
   const PHYSICS = { pressure: true, particles: true, grid: false, calipers: false };
   const BODY = { female: 0, child: 0 };
+  /* consonants: zoom to where the sound is made (body cm, as VOWEL_CROP) */
+  const PLACE_CROPS = {
+    "Bilabial": { x0: 2.6, x1: 9.4, y0: 4.2, y1: 11.2 },
+    "Labio-dental": { x0: 2.6, x1: 9.4, y0: 4.2, y1: 11.2 },
+    "Dental": { x0: 1.6, x1: 8.8, y0: 4.2, y1: 11.6 },
+    "Alveolar": { x0: 1.6, x1: 8.8, y0: 4.2, y1: 11.6 },
+    "Post-alveolar": { x0: 1.2, x1: 8.6, y0: 4.0, y1: 11.6 },
+    "Velar": { x0: -1.8, x1: 6.6, y0: 3.6, y1: 11.8 },
+    "Glottal": { x0: -3.2, x1: 5.2, y0: -1.8, y1: 7.0 },
+  };
+  /* CHIMERA's gesture record (crates/chimera-wasm: 8 header f64, 22 control f64, label) */
+  const CONTROL_KEYS = ["jaw", "tbX", "tbY", "ttX", "ttY", "ttCurl", "root", "lipAp", "lipProt", "lipWidth", "labiodental", "velum", "larynx", "epilarynx", "ventricular", "lateral", "dorsum", "abduction", "closure", "breath", "f0", "vibrato"];
+  const GESTURE_RECORD = 272;
+  const enc = new TextEncoder(), dec = new TextDecoder();
   const TELE_FRESH_MS = 160;
   const SLOW_MS = 9;          // average ms per frame above which the glow pass is dropped
   const EASE = 0.3;           // per 60 Hz frame, towards the target shape
@@ -82,6 +96,53 @@
     return loadP;
   }
 
+  /* the engine's JSON interface on the page (CHIMERA's own call(), as in cutaway.js) */
+  function engineCall(fn, args) {
+    const e = globalThis.__elcChimeraExports;
+    if (!e) throw new Error("engine not loaded");
+    const bytes = enc.encode(JSON.stringify(Object.assign({ fn }, args || {})));
+    const p = e.chimera_alloc(bytes.length);
+    new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
+    const st = e.chimera_call(p, bytes.length);
+    e.chimera_free(p, bytes.length);
+    const v = JSON.parse(dec.decode(new Uint8Array(e.memory.buffer, e.chimera_result_ptr(), e.chimera_result_len())));
+    if (st !== 0) throw new Error("engine " + fn + ": " + v.error);
+    return v;
+  }
+  /* the planner's gestures as the engine's records, written here (the audio thread may have
+     no TextEncoder); layout as CHIMERA's writeGestures */
+  function writeGestures(gestures) {
+    const n = gestures.length, buf = new ArrayBuffer(n * GESTURE_RECORD), dv = new DataView(buf), bytes = new Uint8Array(buf);
+    for (let i = 0; i < n; i++) {
+      const g = gestures[i], o = i * GESTURE_RECORD;
+      const head = [g.t0, g.t1, g.rampIn, g.rampOut, g.strength, g.speed ?? NaN, g.releaseHold ?? NaN, g.tag ?? NaN];
+      for (let j = 0; j < 8; j++) dv.setFloat64(o + j * 8, head[j], true);
+      for (let k = 0; k < CONTROL_KEYS.length; k++) {
+        const v = g.targets ? g.targets[CONTROL_KEYS[k]] : undefined;
+        dv.setFloat64(o + 64 + k * 8, typeof v === "number" ? v : NaN, true);
+      }
+      if (g.label === undefined || g.label === null) bytes[o + 240] = 255;
+      else {
+        let b = Array.from(enc.encode(String(g.label)));
+        if (b.length > 24) { let m = 24; while (m > 0 && (b[m] & 0xc0) === 0x80) m--; b = b.slice(0, m); }
+        bytes[o + 240] = b.length; bytes.set(b, o + 241);
+      }
+    }
+    return { records: buf, n };
+  }
+  /* "ɑsɑ" etc. through CHIMERA's own speech planner, slowed so the movement can be watched */
+  function plan(ipa, opts) {
+    return load().then(() => {
+      const segs = engineCall("tokenizeIpa", { text: ipa });
+      const p = engineCall("planPhrases", {
+        phrases: [{ segments: segs, intonation: "statement", pause: 0 }],
+        options: { body: BODY, t0: 0, rate: (opts && opts.rate) || 0.6, f0: 120, englishSpeech: true },
+      });
+      const w = writeGestures(p.gestures);
+      return { records: w.records, n: w.n, end: p.end };
+    });
+  }
+
   /* words for the shape, for the caption and screen readers (chart x: 0 front … 100 back,
      y: 0 close … 100 open; lip and jaw numbers are the engine's own units) */
   function describe(at, a) {
@@ -99,7 +160,7 @@
 
   function attach(panel, opts) {
     opts = opts || {};
-    const crop = opts.crop || VOWEL_CROP;
+    let crop = opts.crop || VOWEL_CROP;
     panel.classList.add("mv");
     panel.setAttribute("role", "img");
     panel.innerHTML =
@@ -173,8 +234,11 @@
       if (opts.labels === false) return;
       // anchored to the anatomy, but always kept inside the panel and above the caption
       const put = (text, p, dx, dy, align) => {
+        // a part outside this zoom (the vocal folds in a lips close-up) gets no label
+        const ax = r.X(p), ay = r.Y(p);
+        if (ax < 0 || ax > w || ay < 0 || ay > h - CAPTION_PX) return;
         const tw = ctx.measureText(text).width;
-        let x = r.X(p) + dx;
+        let x = ax + dx;
         let left = align === "center" ? x - tw / 2 : x;
         left = Math.max(4, Math.min(w - 4 - tw, left));
         const y = Math.max(8, Math.min(h - CAPTION_PX - 4, r.Y(p) + dy));
@@ -258,6 +322,9 @@
         attached.delete(ctl); listeners.delete(onStatus);
         if (raf) cancelAnimationFrame(raf); raf = 0;
       },
+      /* a fixed caption (consonant demos), or null to describe the shape again */
+      label(text) { words = text || null; caption(); },
+      setCrop(c) { crop = c || VOWEL_CROP; if (r) place(); ctl.kick(); },
       get panel() { return panel; },
       get glowOn() { return useGlow; },
       get drawMs() { return ema; },
@@ -276,7 +343,8 @@
   window.MouthView = {
     get status() { return status; },
     get reason() { return reason; },
-    supported, load, attach, describe,
+    supported, load, attach, describe, plan,
+    cropFor(place) { return PLACE_CROPS[place] || VOWEL_CROP; },
     onChange(fn) { listeners.add(fn); },
     VOWEL_CROP,
   };

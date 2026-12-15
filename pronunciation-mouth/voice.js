@@ -171,12 +171,28 @@
     };
   }
 
+  /* Speak a planned utterance (from MouthView.plan): the mouth view shows it move. Muted is
+     for demonstrating a sound whose teacher recording is the real sound. Resolves when done. */
+  function say(ctx, planned, opts) {
+    if (status === "off" || !supported()) return Promise.reject(new Error(reason || "off"));
+    ++owner;                         // a chart voice still holding on lets go
+    const muted = !!(opts && opts.muted);
+    return ensureNode(ctx).then((n) => {
+      const copy = planned.records.slice(0);
+      n.port.postMessage({ plan: copy, n: planned.n, lead: 0.05, mute: muted }, [copy]);
+      return new Promise((ok) => setTimeout(ok, (planned.end + 0.08) * 1000));
+    });
+  }
+  function hush() { if (node) node.port.postMessage({ stopPlan: true }); }
+
   window.MouthVoice = {
     get status() { return status; },
     get reason() { return reason; },
     supported,
     preload,
     voice,
+    say,
+    hush,
     articAt,
     setAccent(key) { rhotic = key === "us"; },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },

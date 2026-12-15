@@ -143,6 +143,8 @@
     .cutaway{flex:0 0 clamp(260px,34%,340px);height:auto;aspect-ratio:.84;margin:0}
   }
   .cutaway[hidden]{display:none!important}
+  .cutaway.cons-cut{position:relative;top:auto;width:100%;max-width:none;margin:6px 0 0;height:clamp(170px,26vh,230px);z-index:auto}
+  .cons-cut-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .cutaway canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .cutaway .mv-badge{position:absolute;top:8px;left:11px;font-size:.62rem;font-weight:800;letter-spacing:.08em;
            text-transform:uppercase;color:#7fb8de;opacity:.9;pointer-events:none}
@@ -278,8 +280,8 @@
 
 <footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays your teacher's recording when there is one. Pressing and dragging on the vowel charts plays a computer voice and draws the mouth making it: both come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram. Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
-<script src="pronunciation-mouth/voice.js?v=20261215-view-2"></script>
-<script src="pronunciation-mouth/view.js?v=20261215-view-2"></script>
+<script src="pronunciation-mouth/voice.js?v=20261215-view-3"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-view-3"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.
@@ -1031,12 +1033,47 @@ function cutCtl(panelId){
   if(!cutCtls[panelId]) cutCtls[panelId]=MouthView.attach(panel);
   return cutCtls[panelId];
 }
+/* consonants in mouth-view mode: CHIMERA's mouth, zoomed to where the sound is made, says
+   "ɑCɑ" through its own speech planner — silently by default, because the sound students
+   should copy is the teacher's recording; "Hear the model" plays it once out loud */
+const consIPA=o=>o.s.replace(/\//g,"").replace(/^r$/,"ɹ");
+function consDiagram(o){
+  if(!mouthViewOn()) return mouthDiagram(o.p);
+  const w=`ɑ${consIPA(o)}ɑ`;
+  return `<div class="cutaway cons-cut" id="consCut"></div>
+    <div class="cons-cut-btns"><button class="btn" data-cons-show="${esc(o.s)}">▶ Show the movement again</button>
+      <button class="btn" data-cons-hear="${esc(o.s)}">🔊 Hear the model say “${esc(w)}”</button></div>
+    <p class="novid">A computer model of a mouth shows the movement. The sound to copy is your teacher's recording.</p>`;
+}
+let consCtl=null, consRun=0;
+function consDemo(o,audible){
+  const panel=document.getElementById("consCut");
+  if(!panel||!window.MouthView||!window.MouthVoice) return;
+  if(!consCtl||consCtl.panel!==panel){ if(consCtl) consCtl.destroy(); consCtl=MouthView.attach(panel,{crop:MouthView.cropFor(o.p)}); }
+  else consCtl.setCrop(MouthView.cropFor(o.p));
+  const run=++consRun, w=`ɑ${consIPA(o)}ɑ`;
+  const quiet=`${o.s} · the model's mouth, silent`;
+  consCtl.label(audible?`The model says “${w}”`:quiet);
+  MouthView.plan(w).then(p=>{
+    let left=audible?1:2;
+    const go=()=>{
+      if(run!==consRun||!document.getElementById("consCut")) return;
+      MouthVoice.say(audioCtx(),p,{muted:!audible}).then(()=>{
+        if(run!==consRun) return;
+        if(--left>0) setTimeout(go,300); else consCtl.label(quiet);
+      },()=>consCtl.label("The mouth model is off on this device."));
+    };
+    go();
+  }).catch(()=>{ if(run===consRun&&consCtl) consCtl.label("The mouth model could not show this sound."); });
+}
 let chartMode=null, redrawWaiting=false;
 /* redraw both charts when the mode flips — but never under a finger that is still dragging */
 function refreshChartMode(){
   if(chartMode===mouthViewOn()) return;
   if(dragVoice){ redrawWaiting=true; return; }
   drawVowels(); drawDips();
+  const open=window.lastDetailSym&&find(window.lastDetailSym);
+  if(open&&CONSONANTS.includes(open)) showDetail(window.lastDetailSym);
 }
 const cpx=x=>CHART_OFF+x*CHART_SCALE;          /* chart x (0-100) → container % */
 const CX=v=>(v*1.35).toFixed(1);
@@ -1093,7 +1130,7 @@ function showDetail(sym){
   const player=rec?`<audio controls preload="none" src="${esc(rec)}" style="width:100%;margin-top:8px"></audio>`:"";
   let hear;
   if(player&&!isDip&&!isVow){
-    hear=`${mouthDiagram(o.p)}${player}<p style="margin-top:7px"><b>${esc(PLACE_HOW[o.p]||"")}</b> — ${esc(MANNER_HOW[o.m]||"")}${o.v!==undefined?(o.v?", with your throat buzzing":", with no buzz — just air"):""}.</p>`;
+    hear=`${consDiagram(o)}${player}<p style="margin-top:7px"><b>${esc(PLACE_HOW[o.p]||"")}</b> — ${esc(MANNER_HOW[o.m]||"")}${o.v!==undefined?(o.v?", with your throat buzzing":", with no buzz — just air"):""}.</p>`;
   }else if(player){
     hear=`${player}<p class="novid">Recorded by your teacher. You can still press and drag the chart to play with the sound.</p>`;
   }else if(isDip){
@@ -1103,7 +1140,7 @@ function showDetail(sym){
     hear=`<p style="margin-top:8px"><button class="btn" data-play-vowel="${esc(sym)}">▶ Hear it</button></p>
       <p class="novid">Synthesised vowel — hold and drag it on the chart to bend it. Teacher recording coming.</p>`;
   }else{
-    hear=`${mouthDiagram(o.p)}<p style="margin-top:7px"><b>${esc(PLACE_HOW[o.p]||"")}</b> — ${esc(MANNER_HOW[o.m]||"")}${o.v!==undefined?(o.v?", with your throat buzzing":", with no buzz — just air"):""}.</p>
+    hear=`${consDiagram(o)}<p style="margin-top:7px"><b>${esc(PLACE_HOW[o.p]||"")}</b> — ${esc(MANNER_HOW[o.m]||"")}${o.v!==undefined?(o.v?", with your throat buzzing":", with no buzz — just air"):""}.</p>
       <p class="novid">The dot shows where it happens. Teacher recording coming.</p>`;
   }
 
@@ -1157,6 +1194,9 @@ function showDetail(sym){
     const visH=Math.max(0,Math.min(r.bottom,window.innerHeight)-Math.max(r.top,0));
     if(r.height===0||visH<r.height*.4) dEl.scrollIntoView({behavior:"smooth",block:"nearest"});
   }
+  /* a consonant in mouth-view mode: the model's mouth plays the movement, silently */
+  if(document.getElementById("consCut")){ const oc=find(sym); if(oc) consDemo(oc,false); }
+  else if(window.MouthVoice) MouthVoice.hush();
 }
 
 /* accent toggle */
@@ -1285,6 +1325,8 @@ document.addEventListener("click",e=>{
     }
     showDetail(ph.dataset.s); return;
   }
+  const cd=e.target.closest("[data-cons-show],[data-cons-hear]");
+  if(cd){ const oc=find(cd.dataset.consShow||cd.dataset.consHear); if(oc) consDemo(oc,!!cd.dataset.consHear); return; }
   const vb=e.target.closest("[data-voice]");
   if(vb){
     if(vb.disabled) return;

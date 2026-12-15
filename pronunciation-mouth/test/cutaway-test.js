@@ -127,6 +127,54 @@ const center = async (page, sel) => { const b = await (await page.$(sel)).boundi
     await ctx.close();
   }
 
+  /* ---------------- consonants: the model's mouth plays the movement ---------------- */
+  {
+    const PROBE = require("./probe.js");
+    const { ctx, page, errors } = await open(browser, { viewport: { width: 1100, height: 900 } }, (p) => p.addInitScript(PROBE));
+    await page.click('[data-tab="cons"]');
+    await page.click('#tab-cons .ph[data-s="/s/"]');
+    const panel = await page.waitForSelector("#consCut", { timeout: 10000 }).then(() => true, () => false);
+    ok(panel, "a consonant's detail shows the mouth panel");
+    await page.waitForFunction(() => window.MouthView && MouthView.status === "ready", null, { timeout: 30000 });
+    const moved = await page.waitForFunction(() => typeof consCtl !== "undefined" && consCtl && consCtl.teleFrames > 10, null, { timeout: 10000 }).then(() => true, () => false);
+    let loud = 0;
+    for (let k = 0; k < 8; k++) { loud = Math.max(loud, (await page.evaluate(() => window.__level())).peak); await wait(120); }
+    ok(moved, "/s/: the model's mouth plays the movement", await page.evaluate(() => typeof consCtl !== "undefined" && consCtl && consCtl.teleFrames));
+    ok(loud < 0.003, "/s/: the demonstration is silent (the teacher's recording is the sound)", loud.toFixed(4));
+    ok(/silent/.test(await page.textContent("#consCut .mv-cap")), "the caption says it is silent", JSON.stringify(await page.textContent("#consCut .mv-cap")));
+    if (SHOTS) { await wait(150); await (await page.$("#consCut")).screenshot({ path: SHOTS + "/mv-cons-s.png" }); }
+    await wait(2500);
+    await page.click("[data-cons-hear]");
+    let peak = 0;
+    for (let k = 0; k < 14; k++) { peak = Math.max(peak, (await page.evaluate(() => window.__level())).peak); await wait(100); }
+    ok(peak > 0.01, "Hear the model: it says it out loud", peak.toFixed(3));
+    for (const [sym, place] of [["/p/", "lips"], ["/k/", "back"], ["/h/", "throat"], ["/r/", "r"], ["/tʃ/", "affricate"]]) {
+      await page.click(`#tab-cons .ph[data-s="${sym}"]`);
+      const f0 = await page.evaluate(() => (typeof consCtl !== "undefined" && consCtl ? consCtl.teleFrames : 0));
+      const ran = await page.waitForFunction((f0) => typeof consCtl !== "undefined" && consCtl && consCtl.teleFrames > f0 + 8, f0, { timeout: 8000 }).then(() => true, () => false);
+      ok(ran, `${sym} (${place}) plays too`);
+      if (SHOTS && sym === "/p/") { await wait(350); await (await page.$("#consCut")).screenshot({ path: SHOTS + "/mv-cons-p.png" }); }
+    }
+    // after a demonstration, the chart voice still works
+    await page.click('[data-tab="vow"]');
+    await page.$eval('#vowelChart .ph[data-s="/iː/"]', (el) => el.scrollIntoView({ block: "center" }));
+    await wait(1500);
+    const [ix, iy] = await center(page, '#vowelChart .ph[data-s="/iː/"]');
+    await page.mouse.move(ix, iy); await page.mouse.down();
+    let vpk = 0;
+    for (let k = 0; k < 8; k++) { vpk = Math.max(vpk, (await page.evaluate(() => window.__level())).peak); await wait(80); }
+    await page.mouse.up();
+    ok(vpk > 0.01, "after a consonant demonstration, pressing a vowel still sounds", vpk.toFixed(3));
+    // Simple: the hand-drawn close-up again
+    await page.click('[data-voice="simple"]');
+    await page.click('[data-tab="cons"]');
+    await page.click('#tab-cons .ph[data-s="/t/"]');
+    await wait(400);
+    ok(await page.evaluate(() => !document.getElementById("consCut") && !!document.querySelector("#detail svg")), "Simple: consonants get the hand-drawn close-up");
+    ok(errors.length === 0, "no page errors (consonants)", errors.join(" | "));
+    await ctx.close();
+  }
+
   /* ---------------- wide screen: side by side ---------------- */
   {
     const { ctx, page, errors } = await open(browser, { viewport: { width: 1920, height: 1080 } });

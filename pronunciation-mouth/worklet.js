@@ -8,6 +8,10 @@
      { source: {f0, glide, voiced, …} }   the voice: pitch and how it moves
      { gate: 0 | 1 }   breathe out and voice (1) or stop (0)
      { telemetry: true | false }   post what the airway is doing, for the mouth view
+     { plan: ArrayBuffer, n, lead, mute }   speak n planned gestures (CHIMERA's speech planner,
+         run on the page; the buffer holds the engine's 272-byte gesture records), muted or not
+     { stopPlan: true }   stop planned speech
+   A chart voice (source or gate messages) always takes over from planned speech, unmuted.
    Messages to the page: { type: "load", load } about four times a second while it
    sounds (share of the real-time budget the engine used), { type: "error", message },
    and with telemetry on, { type: "tele", t, nPh, nOr, sr } every 6 blocks (~60 Hz) while it
@@ -27,6 +31,8 @@ class MouthProcessor extends AudioWorkletProcessor {
     this.spent = 0;              // ms spent in the engine since the last load report
     this.blocks = 0;
     this.tele = false;           // post telemetry for the mouth view?
+    this.mute = false;           // planned speech shown in the mouth view without sound
+    this.speaking = false;       // planned speech scheduled
     this.teleBlocks = 0;
     try {
       this.x = new WebAssembly.Instance(o.module, {}).exports;
@@ -69,6 +75,17 @@ class MouthProcessor extends AudioWorkletProcessor {
   handle(m) {
     const x = this.x, h = this.h;
     this.asleep = false; this.silent = 0;
+    if (m.plan) {
+      const bytes = new Uint8Array(m.plan);
+      new Uint8Array(x.memory.buffer, x.engine_records(h), bytes.length).set(bytes);
+      x.engine_schedule(h, m.n, typeof m.lead === "number" ? m.lead : 0.05, 1);
+      this.mute = !!m.mute; this.speaking = true;
+    }
+    if (m.stopPlan && this.speaking) { x.engine_stop_speech(h); this.speaking = false; }
+    if (m.source || typeof m.gate === "number") {
+      if (this.speaking) { x.engine_stop_speech(h); this.speaking = false; }
+      this.mute = false;
+    }
     if (m.artic) {
       const v = this.values();
       ARTIC_KEYS.forEach((k, i) => { if (typeof m.artic[k] === "number") v[i] = m.artic[k]; });
@@ -94,6 +111,7 @@ class MouthProcessor extends AudioWorkletProcessor {
       ch.set(new Float32Array(this.x.memory.buffer, p, ch.length));
       for (let i = 0; i < ch.length; i++) { const a = Math.abs(ch[i]); if (!(a <= 1e3)) throw new Error("the airway went unstable"); if (a > peak) peak = a; }
     } catch (err) { ch.fill(0); this.fail(err); return true; }
+    if (this.mute) ch.fill(0);
     for (let c = 1; c < out.length; c++) out[c].set(ch);
     if (this.tele && ++this.teleBlocks >= 6) {
       this.teleBlocks = 0;

@@ -51,10 +51,33 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
       differ. Slow device: glow goes first, then physics. Tests: `cutaway-test.js` checks the
       telemetry frames and that they stop after the sound dies away; `hub-test.js`'s
       `chartPoint` now scrolls the chart's section under the top bar before pressing.
-- [ ] **Step 4 — consonants.** The consonant detail shows the cutaway zoomed to the place
-      of articulation, looping the gesture from the engine's planner (`planPhrases` →
-      `engine_schedule` in the worklet, muted); tapping still plays the teacher recording;
-      the hand-drawn close-up stays as the fallback.
+- [x] **Step 4 — consonants.** In mouth-view mode a consonant's detail shows a panel
+      zoomed to the place of articulation (`MouthView.cropFor(place)`), and the model says
+      "ɑCɑ" twice, **muted** (the teacher's recording is the sound to copy); "Hear the model"
+      says it once out loud. Planning runs on the page (`MouthView.plan(ipa)`: CHIMERA's
+      `tokenizeIpa` + `planPhrases`, rate 0.6, gestures encoded into the engine's 272-byte
+      records there, because the audio thread may lack TextEncoder);
+      `MouthVoice.say(ctx, plan, {muted})` sends `{plan, n, lead, mute}` to the worklet,
+      which copies the records into `engine_records` and calls `engine_schedule`; muted means
+      the worklet zeroes its output but still simulates and posts telemetry, so the panel
+      draws the real movement, air and hiss. A chart voice (`source`/`gate`) stops planned
+      speech (`engine_stop_speech`) and unmutes. Simple / engine off → the hand-drawn
+      close-up, as before. Tests: `cutaway-test.js` (/s/ silent with telemetry, Hear is
+      audible, /p/ /k/ /h/ /r/ /tʃ/ play, a vowel still sounds afterwards, Simple falls back);
+      the audio tap both browser tests use is `test/probe.js`.
+
+**All four steps are done** (Dec 2026). Not yet checked: by ear, and on real school devices
+(iPad Safari draws without the glow, since it has no canvas filter; a slow Chromebook
+should drop the glow, then the air, then fall back to the hand-drawn head if the voice
+itself is too slow).
+
+## Ideas not done (ask the teacher first)
+
+- The Phonics trainer still draws the hand-drawn diagram (`Phonics/anatomy.js`); bringing
+  the mouth view there would mean loading the engine on those pages too.
+- A vowel's detail card could show a still of the model's mouth for that vowel.
+- Captions for consonants could use the hub's own place/manner words (`PLACE_HOW`,
+  `MANNER_HOW`) instead of a fixed line.
 
 ## Files
 
@@ -67,6 +90,7 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
 | `view.js` | `window.MouthView`: loads the engine on the page + `cutaway.js`, `attach(panel)` → controller with the hub's face interface (`set(x,y)`, `idle()`, `pose(artic, words)`). |
 | `test/cutaway-test.js` | The mouth view in the hub (layout, drawing, captions, fallbacks). |
 | `test/bundle-check.js` | Loads the engine + `cutaway.js` in Chromium and draws one pose. |
+| `test/probe.js` | Test-only audio tap (what reaches the speakers), shared by the browser tests. |
 | `test/hub-test.js` | The voice tests (31 checks). |
 | `test/smoke.js` | Every tab of the hub still works. |
 
