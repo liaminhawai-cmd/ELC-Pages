@@ -145,6 +145,9 @@
   .cutaway[hidden]{display:none!important}
   .cutaway.cons-cut{position:relative;top:auto;width:100%;max-width:none;margin:6px 0 0;height:clamp(170px,26vh,230px);z-index:auto}
   .cons-cut-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .recbox{margin-top:10px;padding:8px 10px 6px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  .recbox .reclabel{font-size:.8rem;font-weight:700;color:var(--muted)}
+  .recbox audio{margin-top:6px!important}
   .cutaway canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .cutaway .mv-badge{position:absolute;top:8px;left:11px;font-size:.62rem;font-weight:800;letter-spacing:.08em;
            text-transform:uppercase;color:#7fb8de;opacity:.9;pointer-events:none}
@@ -278,10 +281,10 @@
   </div>
 </main>
 
-<footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays your teacher's recording when there is one. Pressing and dragging on the vowel charts plays a computer voice and draws the mouth making it: both come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram. Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
+<footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays a computer voice, and each sound's panel has your teacher's recording to copy. The voice, and the mouth drawn with the charts and consonants, come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram (consonants then play the teacher's recording). Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
 <script src="pronunciation-mouth/voice.js?v=20261215-view-3"></script>
-<script src="pronunciation-mouth/view.js?v=20261215-view-3"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-view-4"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.
@@ -819,6 +822,11 @@ function drawVoicebar(){
 }
 if(window.MouthVoice){ MouthVoice.setAccent(accent); MouthVoice.onChange(drawVoicebar); MouthVoice.onChange(()=>refreshChartMode()); }
 if(window.MouthView) MouthView.onChange(()=>refreshChartMode());
+document.addEventListener("pointerdown",e=>{
+  if(voicePref!=="mouth"||!e.target.closest(".ph")) return;
+  if(window.MouthVoice) MouthVoice.preload();
+  if(window.MouthView) MouthView.load();
+},{passive:true});
 function playVowelAt(x,y,ms=650){
   const v=makeVoice(); v.set(x,y,.001);
   const f=faceOf("vowelChart"); if(f) f.set(x,y);
@@ -1041,19 +1049,19 @@ function consDiagram(o){
   if(!mouthViewOn()) return mouthDiagram(o.p);
   const w=`ɑ${consIPA(o)}ɑ`;
   return `<div class="cutaway cons-cut" id="consCut"></div>
-    <div class="cons-cut-btns"><button class="btn" data-cons-show="${esc(o.s)}">▶ Show the movement again</button>
-      <button class="btn" data-cons-hear="${esc(o.s)}">🔊 Hear the model say “${esc(w)}”</button></div>
-    <p class="novid">A computer model of a mouth shows the movement. The sound to copy is your teacher's recording.</p>`;
+    <div class="cons-cut-btns"><button class="btn" data-cons-hear="${esc(o.s)}">🔊 Hear it again</button>
+      <button class="btn" data-cons-show="${esc(o.s)}">▶ Show the movement, silent</button></div>
+    <p class="novid">A computer model of a mouth and voice saying “${esc(w)}”.</p>`;
 }
-let consCtl=null, consRun=0;
+let consCtl=null, consRun=0, consTapAudible=false;
 function consDemo(o,audible){
   const panel=document.getElementById("consCut");
   if(!panel||!window.MouthView||!window.MouthVoice) return;
   if(!consCtl||consCtl.panel!==panel){ if(consCtl) consCtl.destroy(); consCtl=MouthView.attach(panel,{crop:MouthView.cropFor(o.p)}); }
   else consCtl.setCrop(MouthView.cropFor(o.p));
   const run=++consRun, w=`ɑ${consIPA(o)}ɑ`;
-  const quiet=`${o.s} · the model's mouth, silent`;
-  consCtl.label(audible?`The model says “${w}”`:quiet);
+  const quiet=`${o.s} · the model's mouth`;
+  consCtl.label(audible?`${o.s} · the model says “${w}”`:`${o.s} · the movement, silent`);
   MouthView.plan(w).then(p=>{
     let left=audible?1:2;
     const go=()=>{
@@ -1128,20 +1136,18 @@ function showDetail(sym){
   const symNote=accSym!==sym?` · written ${esc(sym)} on our Aussie map`:"";
   const rec=o.audio?AUDIO_BASE+o.audio:(SOUND_FILES&&SOUND_FILES[sym])||"";
   const player=rec?`<audio controls preload="none" src="${esc(rec)}" style="width:100%;margin-top:8px"></audio>`:"";
+  /* tapping a sound plays the computer voice; the teacher's recording waits here, labelled */
+  const recBox=player?`<div class="recbox"><div class="reclabel">🎙 Your teacher's recording</div>${player}</div>`:"";
+  const toCopy=player?" Listen to your teacher's recording and copy it.":" No teacher recording yet.";
   let hear;
-  if(player&&!isDip&&!isVow){
-    hear=`${consDiagram(o)}${player}<p style="margin-top:7px"><b>${esc(PLACE_HOW[o.p]||"")}</b> — ${esc(MANNER_HOW[o.m]||"")}${o.v!==undefined?(o.v?", with your throat buzzing":", with no buzz — just air"):""}.</p>`;
-  }else if(player){
-    hear=`${player}<p class="novid">Recorded by your teacher. You can still press and drag the chart to play with the sound.</p>`;
-  }else if(isDip){
-    hear=`<p style="margin-top:8px"><button class="btn" data-play-dip="${esc(sym)}">▶ Hear it</button></p>
-      <p class="novid">Synthesised — watch it fly across the chart. Teacher recording coming.</p>`;
+  if(isDip){
+    hear=`<p style="margin-top:8px"><button class="btn" data-play-dip="${esc(sym)}">▶ Hear it again</button></p>${recBox}
+      <p class="novid">Tapping plays a computer voice: watch it fly across the chart.${toCopy}</p>`;
   }else if(isVow){
-    hear=`<p style="margin-top:8px"><button class="btn" data-play-vowel="${esc(sym)}">▶ Hear it</button></p>
-      <p class="novid">Synthesised vowel — hold and drag it on the chart to bend it. Teacher recording coming.</p>`;
+    hear=`<p style="margin-top:8px"><button class="btn" data-play-vowel="${esc(sym)}">▶ Hear it again</button></p>${recBox}
+      <p class="novid">Tapping plays a computer voice: hold and drag on the chart to bend it.${toCopy}</p>`;
   }else{
-    hear=`${consDiagram(o)}<p style="margin-top:7px"><b>${esc(PLACE_HOW[o.p]||"")}</b> — ${esc(MANNER_HOW[o.m]||"")}${o.v!==undefined?(o.v?", with your throat buzzing":", with no buzz — just air"):""}.</p>
-      <p class="novid">The dot shows where it happens. Teacher recording coming.</p>`;
+    hear=`${consDiagram(o)}${recBox}<p style="margin-top:7px"><b>${esc(PLACE_HOW[o.p]||"")}</b> — ${esc(MANNER_HOW[o.m]||"")}${o.v!==undefined?(o.v?", with your throat buzzing":", with no buzz — just air"):""}.</p>${player?"":`<p class="novid">No teacher recording yet.</p>`}`;
   }
 
   document.getElementById("detail").innerHTML=`
@@ -1195,8 +1201,9 @@ function showDetail(sym){
     if(r.height===0||visH<r.height*.4) dEl.scrollIntoView({behavior:"smooth",block:"nearest"});
   }
   /* a consonant in mouth-view mode: the model's mouth plays the movement, silently */
-  if(document.getElementById("consCut")){ const oc=find(sym); if(oc) consDemo(oc,false); }
+  if(document.getElementById("consCut")){ const oc=find(sym); if(oc) consDemo(oc,consTapAudible); }
   else if(window.MouthVoice) MouthVoice.hush();
+  consTapAudible=false;
 }
 
 /* accent toggle */
@@ -1315,13 +1322,14 @@ document.addEventListener("click",e=>{
   if(ph){
     if(suppressClick){ suppressClick=false; return; }
     const o=find(ph.dataset.s);
+    /* a tap plays the computer voice; the teacher's recording waits in the sound's panel.
+       A vowel chip on a chart already sounded when it was pressed. The simple synth makes
+       vowels only, so without the mouth model a consonant plays the teacher's recording */
     if(o){
-      const played=playRec(o.s);
-      if(DIPHTHONGS.includes(o)){
-        if(played) flyDot(o); else playDip(o);
-      }else if(played&&(VOWELS.includes(o))){
-        const f=faceOf("vowelChart"); if(f){ const a=accVowel(o); f.set(a.x,a.y); setTimeout(()=>f.idle(),700); }
-      }
+      if(DIPHTHONGS.includes(o)) playDip(o);
+      else if(VOWELS.includes(o)){ if(!ph.closest(".vowel-inner")){ const a=accVowel(o); playVowelAt(a.x,a.y); } }
+      else if(mouthViewOn()) consTapAudible=true;
+      else playRec(o.s);
     }
     showDetail(ph.dataset.s); return;
   }
@@ -1348,9 +1356,9 @@ document.addEventListener("click",e=>{
     return;
   }
   const pv=e.target.closest("[data-play-vowel]");
-  if(pv){ const v0=VOWELS.find(x=>x.s===pv.dataset.playVowel); if(v0&&!playRec(v0.s)){ const v=accVowel(v0); playVowelAt(v.x,v.y); } return; }
+  if(pv){ const v0=VOWELS.find(x=>x.s===pv.dataset.playVowel); if(v0){ const v=accVowel(v0); playVowelAt(v.x,v.y); } return; }
   const pd=e.target.closest("[data-play-dip]");
-  if(pd){ const d=DIPHTHONGS.find(x=>x.s===pd.dataset.playDip); if(d){ if(playRec(d.s)) flyDot(d); else playDip(d); } return; }
+  if(pd){ const d=DIPHTHONGS.find(x=>x.s===pd.dataset.playDip); if(d) playDip(d); return; }
   if(e.target.id==="copyAssign"){
     const inp=document.getElementById("assignLink");
     inp.select();
@@ -1497,9 +1505,9 @@ let dragVoice=null, suppressClick=false;
     const p=chartXY(ch,e);
     const x=start?start[0]:p.x, y=start?start[1]:p.y;
     chart=ch;
-    /* a chip with a teacher recording: hold off the synth — a plain tap will
-       play the recording; the synth only starts if this becomes a drag */
-    const deferred=!!(sym&&recFor(sym));
+    /* a diphthong chip: hold off — a plain tap plays the whole glide (on click); the
+       synth only starts here if this becomes a drag. A vowel chip sounds at once */
+    const deferred=!!(chip&&ch.id==="dipChart");
     dragVoice={v:deferred?null:makeVoice(),id:e.pointerId,at:{x,y}};
     downAt=[e.clientX,e.clientY]; t0=performance.now(); suppressClick=false;
     if(dragVoice.v) dragVoice.v.set(x,y,.001);

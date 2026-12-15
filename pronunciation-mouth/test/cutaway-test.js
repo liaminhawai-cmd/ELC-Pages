@@ -137,17 +137,25 @@ const center = async (page, sel) => { const b = await (await page.$(sel)).boundi
     ok(panel, "a consonant's detail shows the mouth panel");
     await page.waitForFunction(() => window.MouthView && MouthView.status === "ready", null, { timeout: 30000 });
     const moved = await page.waitForFunction(() => typeof consCtl !== "undefined" && consCtl && consCtl.teleFrames > 10, null, { timeout: 10000 }).then(() => true, () => false);
-    let loud = 0;
-    for (let k = 0; k < 8; k++) { loud = Math.max(loud, (await page.evaluate(() => window.__level())).peak); await wait(120); }
+    let loud = 0; const capsSeen = new Set();
+    for (let k = 0; k < 10; k++) { loud = Math.max(loud, (await page.evaluate(() => window.__level())).peak); capsSeen.add(await page.textContent("#consCut .mv-cap")); await wait(100); }
     ok(moved, "/s/: the model's mouth plays the movement", await page.evaluate(() => typeof consCtl !== "undefined" && consCtl && consCtl.teleFrames));
-    ok(loud < 0.003, "/s/: the demonstration is silent (the teacher's recording is the sound)", loud.toFixed(4));
-    ok(/silent/.test(await page.textContent("#consCut .mv-cap")), "the caption says it is silent", JSON.stringify(await page.textContent("#consCut .mv-cap")));
+    ok(loud > 0.01, "/s/: tapping it plays the model's voice", loud.toFixed(4));
+    ok([...capsSeen].some((t) => /says/.test(t)), "the caption says the model is speaking", JSON.stringify([...capsSeen]));
     if (SHOTS) { await wait(150); await (await page.$("#consCut")).screenshot({ path: SHOTS + "/mv-cons-s.png" }); }
+    await wait(1800);
+    const fs0 = await page.evaluate(() => consCtl.teleFrames);
+    await page.click("[data-cons-show]");
+    let quiet = 0;
+    for (let k = 0; k < 12; k++) { quiet = Math.max(quiet, (await page.evaluate(() => window.__level())).peak); await wait(100); }
+    const fs1 = await page.evaluate(() => consCtl.teleFrames);
+    ok(quiet < 0.003 && fs1 > fs0 + 8, "Show the movement: it moves without a sound", `peak ${quiet.toFixed(4)}, ${fs0} → ${fs1} frames`);
+    ok(/silent/.test(await page.textContent("#consCut .mv-cap")), "the caption says it is silent", JSON.stringify(await page.textContent("#consCut .mv-cap")));
     await wait(2500);
     await page.click("[data-cons-hear]");
     let peak = 0;
     for (let k = 0; k < 14; k++) { peak = Math.max(peak, (await page.evaluate(() => window.__level())).peak); await wait(100); }
-    ok(peak > 0.01, "Hear the model: it says it out loud", peak.toFixed(3));
+    ok(peak > 0.01, "Hear it again: it says it out loud", peak.toFixed(3));
     for (const [sym, place] of [["/p/", "lips"], ["/k/", "back"], ["/h/", "throat"], ["/r/", "r"], ["/tʃ/", "affricate"]]) {
       await page.click(`#tab-cons .ph[data-s="${sym}"]`);
       const f0 = await page.evaluate(() => (typeof consCtl !== "undefined" && consCtl ? consCtl.teleFrames : 0));

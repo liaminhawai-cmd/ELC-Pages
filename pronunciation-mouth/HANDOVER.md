@@ -27,6 +27,12 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
 - **The Phonics trainer is not touched.** `Phonics/anatomy.js` and the enhancer are the
   SAME hand-drawn artwork; that stays true, because the enhancer is still the fallback.
 - **No 3D head** (three.js, GPU-heavy for school devices).
+- **Tapping a sound plays the computer voice** (the teacher asked, Dec 2026); the
+  teacher's recording sits in the sound's panel ("🎙 Your teacher's recording", the right
+  column on wide screens) and plays only when asked. Vowel chips on a chart sound on press;
+  diphthong chips play the glide on tap; consonants are said by the mouth model ("ɑCɑ"). In
+  Simple mode, or with the model off, a consonant tap plays the teacher's recording, because
+  the simple synth makes vowels only.
 
 ## Status
 
@@ -90,6 +96,7 @@ itself is too slow).
 | `view.js` | `window.MouthView`: loads the engine on the page + `cutaway.js`, `attach(panel)` → controller with the hub's face interface (`set(x,y)`, `idle()`, `pose(artic, words)`). |
 | `test/cutaway-test.js` | The mouth view in the hub (layout, drawing, captions, fallbacks). |
 | `test/bundle-check.js` | Loads the engine + `cutaway.js` in Chromium and draws one pose. |
+| `test/tap-test.js` | Taps play the computer voice, not the recording; the recording is in the panel and plays when asked (serves a stand-in manifest and tone, since the real recordings are on the Phonics site). |
 | `test/probe.js` | Test-only audio tap (what reaches the speakers), shared by the browser tests. |
 | `test/hub-test.js` | The voice tests (31 checks). |
 | `test/smoke.js` | Every tab of the hub still works. |
@@ -128,6 +135,7 @@ node pronunciation-mouth/test/bundle-check.js
 node pronunciation-mouth/test/hub-test.js     # prints ALL HUB CHECKS PASS
 node pronunciation-mouth/test/smoke.js        # prints SMOKE TEST PASSES
 node pronunciation-mouth/test/cutaway-test.js # prints ALL CUTAWAY CHECKS PASS (SHOTS=dir for screenshots)
+node pronunciation-mouth/test/tap-test.js     # prints ALL TAP CHECKS PASS
 ```
 Playwright must be installed (`require("playwright")`); requests to `*.github.io` are
 blocked or aborted in the tests on purpose (offline).
