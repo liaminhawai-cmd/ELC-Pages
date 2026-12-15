@@ -148,6 +148,17 @@
       return { records: w.records, n: w.n, end: p.end, start: p.gestures.length ? Math.min(...p.gestures.map((g) => g.t0)) : 0 };
     });
   }
+  /* the planner's gestures themselves ({t0, t1, label, targets: {lipAp, labiodental, ...}}),
+     for pages that build a still pose from a sound's own targets */
+  function gestures(ipa) {
+    return load().then(() => {
+      const segs = engineCall("tokenizeIpa", { text: ipa });
+      return engineCall("planPhrases", {
+        phrases: [{ segments: segs, intonation: "statement", pause: 0 }],
+        options: { body: BODY, t0: 0, rate: 0.4, f0: 145, englishSpeech: true },
+      }).gestures;
+    });
+  }
 
   /* words for the shape, for the caption and screen readers (chart x: 0 front … 100 back,
      y: 0 close … 100 open; lip and jaw numbers are the engine's own units) */
@@ -401,7 +412,7 @@
   window.MouthView = {
     get status() { return status; },
     get reason() { return reason; },
-    supported, load, attach, describe, plan, shadow,
+    supported, load, attach, describe, plan, gestures, shadow,
     cropFor(place) { return PLACE_CROPS[place] || VOWEL_CROP; },
     onChange(fn) { listeners.add(fn); },
     VOWEL_CROP,

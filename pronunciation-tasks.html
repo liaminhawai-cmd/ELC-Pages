@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en" translate="no" class="notranslate">
+<head>
+<meta name="google" content="notranslate">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Listen and build · Pronunciation Hub</title>
+<script>
+/* ==========================================================================
+   CONTENT. Edit here; no programming needed.
+
+   PARTS: the six things a student can set. Each choice says what it does to
+   the air; that sentence is the rule the feedback quotes.
+   TARGETS: the sounds in the listening task, in order. `need` lists only the
+   parts that decide the sound (any other part is left free). `rec` is the
+   sound's folder in the Phonics sound bank (the teacher's recording); if it
+   is missing the computer voice says `say` instead.
+   ========================================================================== */
+const PARTS = [
+  { key: "lips", name: "Lips", opts: [
+    ["apart",   "Apart",                 "air passes the lips freely"],
+    ["closed",  "Closed",                "the air is stopped at the lips"],
+    ["teeth",   "Lower lip on top teeth","air hisses through the gap between lip and teeth"],
+    ["rounded", "Rounded",               "lips pushed forward into a small circle"] ] },
+  { key: "tip", name: "Tongue tip", opts: [
+    ["low",     "Resting low",           "the tip is out of the way"],
+    ["touch",   "Touching the ridge",    "the tip presses on the ridge behind the top teeth, so air cannot pass it"],
+    ["gap",     "Close to the ridge",    "the tip nearly touches the ridge, so air hisses through a narrow gap"],
+    ["between", "Between the teeth",     "the tip sits between the teeth and air hisses over it"],
+    ["curled",  "Curled back",           "the tip curls up and back, touching nothing"] ] },
+  { key: "sides", name: "Tongue sides", opts: [
+    ["up",      "Up",                    "the sides seal against the top teeth"],
+    ["down",    "Down",                  "the sides drop, so air flows round both sides of the tongue"] ] },
+  { key: "velum", name: "Soft palate", opts: [
+    ["up",      "Up",                    "air goes out through the mouth"],
+    ["down",    "Down",                  "air goes out through the nose"] ] },
+  { key: "folds", name: "Vocal folds", opts: [
+    ["buzz",    "Buzzing",               "the folds vibrate, so your throat buzzes (voiced)"],
+    ["open",    "Apart",                 "the folds are apart: air only, no buzz (voiceless)"] ] },
+  { key: "air", name: "Air", opts: [
+    ["flow",    "Keeps flowing",         "a long sound you can hold"],
+    ["held",    "Held, then let go",     "the air is stopped, then released in a short pop"] ] },
+];
+const START = { lips: "apart", tip: "low", sides: "up", velum: "up", folds: "buzz", air: "flow" };
+
+const TARGETS = [
+  { ipa: "v", word: "van",  rec: "/v/", say: "vː", rate: .16,
+    need: { lips: ["teeth"], velum: ["up"], folds: ["buzz"], air: ["flow"] } },
+  { ipa: "l", word: "leg",  rec: "/l/", say: "lː", rate: .28,
+    need: { lips: ["apart", "rounded"], tip: ["touch"], sides: ["down"], velum: ["up"], folds: ["buzz"], air: ["flow"] } },
+  { ipa: "θ", word: "thin", rec: "/θ/", say: "θː", rate: .47,
+    need: { lips: ["apart", "rounded"], tip: ["between"], velum: ["up"], folds: ["open"], air: ["flow"] } },
+];
+
+/* every sound the controls can make, with a word for it (English sounds) or a note */
+const NAMES = {
+  p: "pen", b: "bed", m: "man", f: "fish", v: "van", w: "wet", t: "two", d: "dog", n: "no",
+  s: "see", z: "zoo", θ: "thin", ð: "this", l: "leg", "ɹ": "red", h: "hat", "ə": "about",
+};
+/* READ ALOUD. calib: the three tuning words and their vowels. words: what students read, the
+   vowel that is scored, and what the computer voice says for "Model". vowels: each vowel's spot
+   on the hub's Aussie chart (x 0 front to 100 back, y 0 close to 100 open; used to pose the
+   mouth) and an example word. model: the model's own vowels, F1 and F2 in Hz, measured by
+   saying each one at its chart spot with the mouth-model voice and measuring the sound with
+   this page's own measure() (15 Dec 2026). Measure again if pronunciation-mouth/voice.js
+   changes. Schwa is left out: the model's schwa and NURSE vowel come out the same. */
+const READ = {
+  calib: [ { word: "heed", ipa: "iː" }, { word: "hard", ipa: "aː" }, { word: "who'd", ipa: "ʉː" } ],
+  words: [ { word: "ship", ipa: "ɪ", say: "ʃɪp" }, { word: "cat", ipa: "æ", say: "kæt" }, { word: "bed", ipa: "e", say: "bed" } ],
+  vowels: { "iː": [6, 6, "see"], "ɪ": [20, 18, "sit"], "e": [16, 42, "bed"], "æ": [20, 82, "cat"], "ɜː": [50, 44, "her"], "ə": [52, 52, "about"],
+            "ɐ": [54, 72, "cut"], "ʉː": [72, 8, "food"], "ʊ": [78, 22, "put"], "ɔ": [88, 70, "hot"], "ɔː": [92, 48, "door"], "aː": [80, 90, "spa"] },
+  model: { "iː": [377, 2214], "ɪ": [429, 2051], "e": [535, 1845], "æ": [626, 1725], "ɜː": [527, 1467], "ɐ": [636, 1365],
+           "ʉː": [451, 1188], "ʊ": [477, 1131], "ɔ": [637, 1104], "ɔː": [566, 1066], "aː": [690, 1272] },
+  seconds: 2.2,
+};
+const NOT_ENGLISH = {
+  "ʋ":  "between [v] and [w], not an English sound: English hears it as [v] or [w]",
+  "ʍ":  "a whispered [w], not an English sound",
+  "ɬ":  "a whispered [l], not an English sound",
+  "ɹ̥":  "a whispered [r], not an English sound",
+  "t̪":  "a [t] made with the tongue between the teeth: English hears it as [t]",
+  "d̪":  "a [d] made with the tongue between the teeth: English hears it as [d]",
+  "ʔ":  "a catch in the throat, not a consonant English writes",
+  "ə̃":  "a vowel through the nose, not an English sound",
+  "–":  "no sound: the air is blocked and has nowhere to go",
+};
+</script>
+<style>
+  :root{--bg:#f6f8fc;--card:#fff;--ink:#1c2333;--muted:#5b6478;--line:#d9dfeb;--accent:#2563eb;--ok:#15803d;--bad:#b91c1c;--radius:14px}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f141d;--card:#171e2a;--ink:#e6ebf5;--muted:#9aa5bb;--line:#2b3547;--accent:#7aa7ff;--ok:#4ade80;--bad:#f87171}}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:14px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+  header a{color:var(--accent);text-decoration:none;font-weight:600}
+  header h1{font-size:1.1rem;margin:0}
+  header .store{margin-left:auto;color:var(--muted);font-size:.8rem}
+  .tabs{display:flex;gap:6px}
+  .tabs button{min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+  .tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .view{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;min-height:0}
+  .view[hidden]{display:none}
+  .card h2{font-size:1rem;margin:0 0 4px}
+  .rec-list{display:grid;gap:6px}
+  .rec{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:5px 8px}
+  .rec .w{font-weight:700;min-width:64px}
+  .rec .st{font-size:.82rem;color:var(--muted);flex:1;min-width:120px}
+  .rec .pct{font-weight:800;font-size:1rem}
+  .rec .btn{min-height:40px;padding:6px 10px;font-size:.85rem}
+  .rec.sel{border-color:var(--accent)}
+  .btn.rec-on{background:var(--bad);border-color:var(--bad);color:#fff}
+  #chart{width:100%;max-height:250px;display:block}
+  .legend{display:flex;gap:12px;font-size:.78rem;color:var(--muted);margin:2px 0 4px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:3px}
+  .dot.model{background:var(--accent)} .dot.you{background:#e8590c;border-radius:2px} .dot.cal{background:transparent;border:2px solid var(--muted)}
+  #readFb{font-size:.9rem}
+  .measure{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
+  .ipa{font-family:"Charis SIL","Doulos SIL","Gentium Plus","Noto Serif","Times New Roman",serif}
+  main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:14px;padding:12px 16px}
+  .cutaway{position:relative;border-radius:var(--radius);overflow:hidden;background:#000;min-height:300px}
+  .cutaway canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .cutaway .mv-badge{position:absolute;top:8px;left:11px;font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    color:#7fb8de;pointer-events:none;z-index:1;background:rgba(0,0,0,.72);padding:2px 5px;border-radius:5px;margin:-2px -5px}
+  .cutaway .mv-cap{position:absolute;left:0;right:0;bottom:0;padding:6px 10px 8px;font-size:.76rem;font-weight:600;color:#d8eeff;text-align:center;pointer-events:none}
+  .cutaway .off{position:absolute;inset:0;display:grid;place-items:center;color:#d8eeff;padding:16px;text-align:center;font-size:.85rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;min-height:0;overflow:auto}
+  .part{margin:0 0 4px;border:0;padding:0}
+  .part:last-child{margin-bottom:0}
+  .part legend{font-weight:700;font-size:.85rem;padding:0;margin-bottom:2px}
+  .opts{display:flex;flex-wrap:wrap;gap:5px}
+  .opts button{min-height:40px;min-width:40px;padding:6px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:.85rem;cursor:pointer}
+  .opts button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card));font-weight:700}
+  button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .what{font-size:.78rem;line-height:1.3;color:var(--muted);margin:2px 0 0;min-height:1.2em}
+  .btn{min-height:42px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--accent);background:var(--card);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn:disabled{opacity:.45;cursor:default}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  .task h2{font-size:1rem;margin:0 0 4px}
+  .items{display:flex;gap:6px;margin:4px 0 8px}
+  .items button{min-width:44px;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+  .items button[aria-current=true]{border-color:var(--accent);font-weight:700}
+  .items .mark{font-size:.75rem;margin-left:3px}
+  #fb{margin-top:6px;font-size:.9rem}
+  #fb .made{font-size:1rem;font-weight:700;margin:0 0 4px}
+  #fb ul{margin:4px 0 0;padding-left:0;list-style:none}
+  #fb li{margin:0 0 6px;padding-left:22px;position:relative}
+  #fb li::before{position:absolute;left:0;font-weight:800}
+  #fb li.no::before{content:"✗";color:var(--bad)}
+  #fb li.yes::before{content:"✓";color:var(--ok)}
+  .readout{border-top:1px solid var(--line);margin-top:8px;padding-top:6px;font-size:.85rem;color:var(--muted)}
+  .readout b{color:var(--ink)}
+  .note{font-size:.78rem;color:var(--muted)}
+  details.teacher{margin-top:10px;font-size:.82rem}
+  details.teacher textarea{width:100%;height:60px;font:12px ui-monospace,monospace}
+  @media screen and (max-width:860px){ main,.view{grid-template-columns:1fr} .cutaway{min-height:240px} body{display:block} }
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
+</style>
+</head>
+<body>
+<header>
+  <a href="pronunciation.html">← Pronunciation Hub</a>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabListen" aria-selected="true" aria-controls="listenView">Listen and build</button>
+    <button role="tab" id="tabRead" aria-selected="false" aria-controls="readView">Read aloud</button>
+  </div>
+  <span class="store">Saved on this device only.</span>
+</header>
+<main>
+  <div class="cutaway" id="cut" aria-live="polite"></div>
+  <div class="view" id="listenView" role="tabpanel" aria-labelledby="tabListen">
+  <div class="card" id="controls" aria-label="Mouth controls"></div>
+
+  <div class="card task">
+    <h2>Listen, then build the sound</h2>
+    <div class="items" id="items" aria-label="Sounds"></div>
+    <div class="row">
+      <button class="btn primary" id="hear">▶ Hear it</button>
+      <button class="btn" id="mine">▶ Hear my shape</button>
+      <button class="btn" id="check">Check</button>
+    </div>
+    <div id="fb" aria-live="polite"></div>
+    <div class="row"><button class="btn" id="next" hidden>Next sound →</button></div>
+    <label class="note"><input type="checkbox" id="explore"> Show the name of my shape as I change it</label>
+    <div class="readout" id="readout" hidden></div>
+    <details class="teacher"><summary>Teacher report</summary>
+      <p class="note">First tries only. One row per student: paste it into a shared sheet. It cannot tell you whether the student can say the sound; this task checks the mouth shape they built, not their voice.</p>
+      <textarea id="report" readonly></textarea>
+      <button class="btn" id="copy">Copy row</button>
+    </details>
+  </div>
+  </div>
+
+  <div class="view" id="readView" role="tabpanel" aria-labelledby="tabRead" hidden>
+    <div class="card">
+      <h2>1. Tune to your voice</h2>
+      <p class="note">Say each word once, clearly.</p>
+      <div class="rec-list" id="calList"></div>
+      <h2 style="margin-top:12px">2. Read aloud</h2>
+      <div class="rec-list" id="wordList"></div>
+      <p class="note" id="micNote">Your recordings stay on this device. Nothing is sent anywhere.</p>
+    </div>
+    <div class="card">
+      <h2 id="resTitle">Your vowel and the model's</h2>
+      <svg id="chart" viewBox="-6 -4 112 68" style="overflow:visible" role="img" aria-label="Vowel chart"></svg>
+      <div class="legend"><span><i class="dot model"></i> the model</span><span><i class="dot you"></i> you</span><span><i class="dot cal"></i> your tuning words</span></div>
+      <div id="readFb" aria-live="polite"></div>
+      <p class="note measure"><b>What the percent measures:</b> how close your vowel's resonances are to the model's, after adjusting for your voice. 100% is on the model's spot; 50% is halfway to the nearest other vowel. It is not a check of consonants, stress or fluency. Ask your teacher to listen for those.</p>
+      <details class="teacher"><summary>Teacher report</summary>
+        <p class="note">One row per student. First try and best try for each word, and the recordings below. A low percent can come from a noisy room or a quiet mic, so listen before you judge.</p>
+        <textarea id="readReport" readonly></textarea>
+        <button class="btn" id="readCopy">Copy row</button>
+        <div id="clips"></div>
+      </details>
+    </div>
+  </div>
+</main>
+
+<script src="pronunciation-mouth/voice.js?v=20261215-tasks-1"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-tasks-1"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const AUDIO_BASE = "https://liaminhawai-cmd.github.io/Phonics/";
+  const KEY = "elc_pron_listen_v1";
+  const store = (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (_) { return {}; } })();
+  store.first = store.first || {};          // ipa -> {ok, made, miss:[part], at}
+  store.startedAt = store.startedAt || Date.now();
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (_) {} };
+
+  const state = Object.assign({}, START);
+  let item = 0, checked = false;
+  const optText = (part, val) => { const p = PARTS.find((x) => x.key === part); const o = p.opts.find((x) => x[0] === val); return o; };
+
+  /* ---------- what sound does this shape make? (the readout, and the judge) ---------- */
+  function classify(s) {
+    const v = s.folds === "buzz";
+    const nasal = s.velum === "down";
+    const lipStop = s.lips === "closed";
+    const tipStop = s.tip === "touch" && s.sides === "up";
+    if (nasal) {
+      if (lipStop) return v ? "m" : "–";
+      if (tipStop || (s.tip === "touch")) return v ? "n" : "–";
+      return "ə̃";
+    }
+    if (lipStop) return s.air === "held" ? (v ? "b" : "p") : "–";
+    if (s.lips === "teeth") return s.air === "held" ? "–" : (v ? "v" : "f");
+    if (s.tip === "touch" && s.sides === "down") return v ? "l" : "ɬ";
+    if (tipStop) return s.air === "held" ? (v ? "d" : "t") : "–";
+    if (s.tip === "between") return s.air === "held" ? (v ? "d̪" : "t̪") : (v ? "ð" : "θ");
+    if (s.tip === "gap") return v ? "z" : "s";
+    if (s.tip === "curled") return v ? "ɹ" : "ɹ̥";
+    if (s.lips === "rounded") return s.air === "held" ? "ʔ" : (v ? "w" : "ʍ");
+    if (s.air === "held") return "ʔ";
+    return v ? "ə" : "h";
+  }
+  const nameOf = (ipa) => NAMES[ipa]
+    ? `<span class="ipa">[${esc(ipa)}]</span> as in <b>${esc(NAMES[ipa])}</b>`
+    : ipa === "–" ? "no sound" : `<span class="ipa">[${esc(ipa)}]</span>, ${esc(NOT_ENGLISH[ipa] || "not an English sound")}`;
+
+  /* ---------- the mouth: the engine's own targets for each choice ---------- */
+  const LOOK = {
+    lips:  { apart: {}, closed: { lipAp: -0.25 }, teeth: { lipAp: 0.02, labiodental: 1 }, rounded: { lipAp: 0.28, lipProt: 1, lipWidth: 0.05 } },
+    tip:   { low: {}, touch: { ttX: 6.25, ttY: 9.68, tbX: 3.2, tbY: 7.4 }, gap: { jaw: 0.3, ttX: 6.6, ttY: 8.79, tbX: 3.2, tbY: 7.4 },
+             between: { ttX: 6.85, ttY: 8.2 }, curled: { ttX: 5.35, ttY: 9.35, ttCurl: 0.85, root: -0.6, tbX: 2.3, tbY: 7.1 } },
+    sides: { up: {}, down: { lateral: 1 } },
+    velum: { up: { velum: -0.15 }, down: { velum: 0.45 } },
+    folds: { buzz: {}, open: {} },
+    air:   { flow: {}, held: {} },
+  };
+  function articFor(s) {
+    const a = window.MouthVoice ? MouthVoice.articAt(50, 50) : {};
+    ["tip", "lips", "sides", "velum"].forEach((k) => Object.assign(a, LOOK[k][s[k]]));
+    return a;
+  }
+  const words = (s) => `${s.folds === "buzz" ? "Throat buzzing" : "No buzz"} · air ${s.velum === "down" ? "through the nose" : "through the mouth"}`;
+
+  let ctl = null;
+  function showMouth() {
+    if (ctl) ctl.pose(articFor(state), words(state));
+  }
+  function startMouth() {
+    const panel = $("cut");
+    if (!window.MouthView || !MouthView.supported()) {
+      panel.innerHTML = `<div class="off">The mouth model can't run in this browser. The controls and feedback still work.</div>`;
+      return;
+    }
+    ctl = MouthView.attach(panel, {});
+    if (window.MouthVoice) MouthVoice.preload();
+    MouthView.load().then(showMouth, () => {});
+    MouthView.onChange((st) => { if (st === "ready") showMouth(); });
+  }
+
+  /* ---------- controls ---------- */
+  function drawControls() {
+    $("controls").innerHTML = PARTS.map((p) => `<fieldset class="part"><legend>${esc(p.name)}</legend>
+      <div class="opts">${p.opts.map((o) => `<button type="button" data-part="${p.key}" data-val="${o[0]}" aria-pressed="${state[p.key] === o[0]}">${esc(o[1])}</button>`).join("")}</div>
+      <p class="what">${esc(optText(p.key, state[p.key])[2])}</p></fieldset>`).join("");
+  }
+  $("controls").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-part]");
+    if (!b) return;
+    state[b.dataset.part] = b.dataset.val;
+    const fs = b.closest("fieldset");
+    fs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    fs.querySelector(".what").textContent = optText(b.dataset.part, b.dataset.val)[2];
+    showMouth(); readout();
+  });
+  function readout() {
+    const on = $("explore").checked;
+    $("readout").hidden = !on;
+    if (on) $("readout").innerHTML = `Your shape makes: <b>${nameOf(classify(state))}</b>`;
+  }
+  $("explore").addEventListener("change", readout);
+
+  /* ---------- sound ---------- */
+  let AC = null;
+  const ctx = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
+  let recs = null;
+  fetch(AUDIO_BASE + "sounds/manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => {
+    if (!m) return;
+    recs = {};
+    for (const folder in m) {
+      const sym = "/" + folder.split(" (")[0] + "/";
+      const f = m[folder].files && m[folder].files[0];
+      if (f) recs[sym] = AUDIO_BASE + "sounds/" + encodeURIComponent(folder) + "/" + encodeURIComponent(f);
+      else if (m[folder].url) recs[sym] = AUDIO_BASE + m[folder].url;
+    }
+  }).catch(() => {});
+  function sayModel(ipa, rate) {
+    if (!window.MouthView || !window.MouthVoice || MouthVoice.status === "off") return Promise.reject(new Error("off"));
+    const c = ctx(); if (c.state === "suspended") c.resume();
+    return MouthView.plan(ipa, { rate }).then((p) => MouthVoice.say(c, p));
+  }
+  $("hear").addEventListener("click", () => {
+    const t = TARGETS[item], url = recs && recs[t.rec];
+    if (url) { const a = new Audio(url); a.play().catch(() => sayModel(t.say, t.rate).catch(() => {})); }
+    else sayModel(t.say, t.rate).catch(() => {});
+  });
+  $("mine").addEventListener("click", () => {
+    const ipa = classify(state);
+    if (ipa === "–") { $("fb").innerHTML = `<p class="made">No sound comes out.</p><p>${esc(NOT_ENGLISH["–"])}.</p>`; return; }
+    const say = { "ə̃": "ə̃", "t̪": "ət̪ə", "d̪": "əd̪ə", "ʔ": "əʔə", p: "əpə", b: "əbə", t: "ətə", d: "ədə", "ə": "əː" }[ipa] || ipa + "ː";
+    sayModel(say, 0.3).catch(() => {});
+    showMouth();
+  });
+
+  /* ---------- the task ---------- */
+  function drawItems() {
+    $("items").innerHTML = TARGETS.map((t, i) => {
+      const f = store.first[t.ipa];
+      const mark = f ? (f.ok ? `<span class="mark" aria-label="right first time">✓</span>` : `<span class="mark" aria-label="not right first time">✗</span>`) : "";
+      return `<button type="button" data-i="${i}" aria-current="${i === item}" aria-label="Sound ${i + 1}">${i + 1}${mark}</button>`;
+    }).join("");
+  }
+  $("items").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b) go(+b.dataset.i); });
+  function go(i) { item = i; checked = false; $("fb").innerHTML = ""; $("next").hidden = true; drawItems(); }
+
+  $("check").addEventListener("click", () => {
+    const t = TARGETS[item], made = classify(state);
+    const miss = Object.keys(t.need).filter((k) => !t.need[k].includes(state[k]));
+    const ok = made === t.ipa;
+    if (!store.first[t.ipa]) { store.first[t.ipa] = { ok, made, miss, at: Date.now() }; persist(); }
+    const head = ok
+      ? `<p class="made">That's ${nameOf(t.ipa)}.</p>`
+      : `<p class="made">You built ${nameOf(made)}. You heard <span class="ipa">[${esc(t.ipa)}]</span> as in <b>${esc(t.word)}</b>.</p>`;
+    const lines = Object.keys(t.need).map((k) => {
+      const p = PARTS.find((x) => x.key === k), want = t.need[k], have = state[k];
+      const good = want.includes(have);
+      const wantTxt = want.map((w) => optText(k, w)[1].toLowerCase()).join(" or ");
+      return good
+        ? `<li class="yes"><b>${esc(p.name)}: ${esc(optText(k, have)[1].toLowerCase())}.</b> ${esc(optText(k, have)[2])}.</li>`
+        : `<li class="no"><b>${esc(p.name)}: you have ${esc(optText(k, have)[1].toLowerCase())}</b>, so ${esc(optText(k, have)[2])}. <span class="ipa">[${esc(t.ipa)}]</span> needs <b>${esc(wantTxt)}</b>: ${esc(optText(k, want[0])[2])}.</li>`;
+    });
+    // when the parts are right but the sound is still different, a free part is in the way
+    const extra = (!ok && !miss.length) ? `<li class="no">Every part above is right, but another part changes the sound. Look at the parts not listed here.</li>` : "";
+    $("fb").innerHTML = head + `<ul>${ok ? lines.join("") : lines.filter((l) => l.includes('class="no"')).join("") + extra}</ul>`;
+    checked = true; $("next").hidden = item >= TARGETS.length - 1;
+    drawItems(); report();
+  });
+  $("next").addEventListener("click", () => go(Math.min(TARGETS.length - 1, item + 1)));
+
+  /* ---------- teacher report: one tab-separated row ---------- */
+  function report() {
+    const d = new Date(), mins = Math.round((Date.now() - store.startedAt) / 60000);
+    const cells = [d.toLocaleDateString("en-AU"), "Listen and build", mins + " min"];
+    TARGETS.forEach((t) => {
+      const f = store.first[t.ipa];
+      cells.push(!f ? `[${t.ipa}] not tried` : f.ok ? `[${t.ipa}] right` : `[${t.ipa}] built [${f.made}]: ${f.miss.join(", ") || "other part"}`);
+    });
+    $("report").value = cells.join("\t");
+  }
+  $("copy").addEventListener("click", () => { $("report").select(); (navigator.clipboard ? navigator.clipboard.writeText($("report").value) : Promise.reject()).catch(() => document.execCommand("copy")); });
+
+  drawControls(); drawItems(); readout(); report(); startMouth();
+  window.__listen = { classify, state, TARGETS };
+  window.__shared = { get ctl() { return ctl; }, ctx, sayModel, esc };
+  const tabs = [["tabListen", "listenView"], ["tabRead", "readView"]];
+  tabs.forEach(([t, v]) => $(t).addEventListener("click", () => {
+    tabs.forEach(([t2, v2]) => { $(t2).setAttribute("aria-selected", String(t2 === t)); $(v2).hidden = t2 !== t; });
+    document.dispatchEvent(new CustomEvent("tasktab", { detail: v }));
+  }));
+  document.addEventListener("tasktab", (e) => { if (e.detail === "listenView") showMouth(); });
+})();
+</script>
+<script>
+/* ---------------- READ ALOUD ----------------
+   Everything happens in this browser: the microphone is recorded with MediaRecorder, decoded,
+   resampled to 12 kHz and measured here (LPC, the same method as
+   pronunciation-mouth/build/teacher-match/formants.js). Nothing is uploaded. */
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const S = window.__shared, esc = S.esc;
+  const KEY = "elc_pron_read_v1";
+  const st = (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (_) { return {}; } })();
+  st.cal = st.cal || {};      // word -> {F1, F2}
+  st.calMsg = st.calMsg || {};
+  st.res = st.res || {};      // word -> {first, best, last, x, y, msg}
+  st.clip = st.clip || {};    // word -> data: URL of the latest recording
+  st.startedAt = st.startedAt || Date.now();
+  const persist = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(st)); }
+    catch (_) {
+      st.clip = {};
+      try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (__) {}
+      $("micNote").textContent = "This device is out of space, so recordings were not kept. Results are.";
+    }
+  };
+  let sel = READ.words[0].word;
+
+  /* ---------- measuring ---------- */
+  const SR = 12000, WIN = 300, HOP = 120;
+  /* LPC order 10 at 12 kHz: tested on synthetic voices at 120, 200, 240 and 280 Hz, it reads F1 and F2
+     within about 3% at every pitch; order 14 read high (child) voices as their harmonics, 10-14% off */
+  let ORDER = 10, BW = 500;
+  const bark = (f) => 26.81 * f / (1960 + f) - 0.53;
+  function lpc(frame) {
+    const r = new Float64Array(ORDER + 1);
+    for (let k = 0; k <= ORDER; k++) { let s = 0; for (let i = 0; i + k < frame.length; i++) s += frame[i] * frame[i + k]; r[k] = s; }
+    r[0] *= 1.0001;
+    const a = new Float64Array(ORDER + 1); a[0] = 1; let e = r[0];
+    for (let i = 1; i <= ORDER; i++) {
+      let acc = r[i]; for (let j = 1; j < i; j++) acc += a[j] * r[i - j];
+      const k = -acc / e, prev = a.slice();
+      for (let j = 1; j < i; j++) a[j] = prev[j] + k * prev[i - j];
+      a[i] = k; e *= 1 - k * k;
+    }
+    return a;
+  }
+  function roots(a) {   // Durand-Kerner: formant candidates (Hz) with narrow bandwidths
+    const p = ORDER, re = [], im = [];
+    for (let i = 0; i < p; i++) { const g = 2 * Math.PI * i / p + 0.4; re.push(0.9 * Math.cos(g)); im.push(0.9 * Math.sin(g)); }
+    const ev = (zr, zi) => { let pr = 1, pi = 0; for (let k = 1; k <= p; k++) { const nr = pr * zr - pi * zi + a[k], ni = pr * zi + pi * zr; pr = nr; pi = ni; } return [pr, pi]; };
+    for (let it = 0; it < 200; it++) {
+      let moved = 0;
+      for (let i = 0; i < p; i++) {
+        const [nr, ni] = ev(re[i], im[i]); let dr = 1, di = 0;
+        for (let j = 0; j < p; j++) if (j !== i) { const xr = re[i] - re[j], xi = im[i] - im[j]; const tr = dr * xr - di * xi, ti = dr * xi + di * xr; dr = tr; di = ti; }
+        const den = dr * dr + di * di || 1e-30, qr = (nr * dr + ni * di) / den, qi = (ni * dr - nr * di) / den;
+        re[i] -= qr; im[i] -= qi; moved = Math.max(moved, Math.hypot(qr, qi));
+      }
+      if (moved < 1e-10) break;
+    }
+    const out = [];
+    for (let i = 0; i < p; i++) {
+      if (im[i] <= 0) continue;
+      const f = Math.atan2(im[i], re[i]) * SR / (2 * Math.PI), bw = -Math.log(Math.hypot(re[i], im[i])) * SR / Math.PI;
+      if (f > 150 && f < 5000 && bw < BW) out.push(f);
+    }
+    return out.sort((x, y) => x - y);
+  }
+  /* the vowel: the longest run of loud, periodic frames; F1/F2 = medians over its middle 40%.
+     F1 200-1300 Hz and F2 up to 4000 Hz, so children's higher voices are not cut off. */
+  function measure(x) {
+    const y = new Float32Array(x.length); for (let i = 1; i < x.length; i++) y[i] = x[i] - 0.97 * x[i - 1];
+    const fr = [];
+    for (let s = 0; s + WIN <= x.length; s += HOP) {
+      const raw = x.subarray(s, s + WIN); let e = 0; for (const v of raw) e += v * v;
+      let best = 0;
+      for (let L = 24; L <= 160; L++) { let a = 0, b = 0, c = 0; for (let i = 0; i + L < WIN; i++) { a += raw[i] * raw[i + L]; b += raw[i] * raw[i]; c += raw[i + L] * raw[i + L]; } const r = a / Math.sqrt(b * c + 1e-12); if (r > best) best = r; }
+      fr.push({ db: 10 * Math.log10(e / WIN + 1e-12), ac: best, s });
+    }
+    if (!fr.length) return { why: "quiet" };
+    const top = Math.max(...fr.map((f) => f.db));
+    if (top < -55) return { why: "quiet" };
+    let run = [], bestRun = [];
+    fr.forEach((f) => { if (f.ac > 0.5 && f.db > top - 20) { run.push(f); if (run.length > bestRun.length) bestRun = run.slice(); } else run = []; });
+    if (bestRun.length < 4) return { why: "novowel" };
+    const a = Math.floor(bestRun.length * 0.3), b = Math.max(a + 1, Math.ceil(bestRun.length * 0.7));
+    const F1s = [], F2s = [];
+    bestRun.slice(a, b).forEach((f) => {
+      const w = new Float64Array(WIN); for (let i = 0; i < WIN; i++) w[i] = y[f.s + i] * (0.54 - 0.46 * Math.cos(2 * Math.PI * i / (WIN - 1)));
+      const c = roots(lpc(w)), F1 = c.find((v) => v >= 200 && v <= 1300), F2 = F1 !== undefined ? c.find((v) => v > F1 + 150 && v < 4000) : undefined;
+      if (F1 && F2) { F1s.push(F1); F2s.push(F2); }
+    });
+    if (F1s.length < 2) return { why: "novowel" };
+    const med = (v) => v.sort((p, q) => p - q)[v.length >> 1];
+    return { F1: med(F1s), F2: med(F2s) };
+  }
+
+  /* ---------- tuning and scoring, all in Bark (a hearing scale) ----------
+     The student's heed, hard and who'd fix an exact map from their voice onto the model's
+     (three points, an affine map in Bark F1 and F2): a child's higher resonances, or a deeper
+     voice, land where the model's would. A vowel is then plotted as P = [x, y], x the model-
+     mapped F2 (front on the left), y the mapped F1 (close at the top), one scale for both. */
+  function det(m) { return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]); }
+  function solve3(A, b) {
+    const D = det(A); if (Math.abs(D) < 1e-9) return null;
+    return [0, 1, 2].map((c) => det(A.map((row, r) => row.map((v, k) => (k === c ? b[r] : v)))) / D);
+  }
+  const MB = Object.fromEntries(Object.entries(READ.model).map(([k, [f1, f2]]) => [k, [bark(f1), bark(f2)]]));
+  const B2MAX = Math.max(...Object.values(MB).map((v) => v[1])), B1MIN = Math.min(...Object.values(MB).map((v) => v[0]));
+  const UNIT = 18;   // plot units per Bark
+  const plot = (b1, b2) => [6 + (B2MAX - b2) * UNIT, 6 + (b1 - B1MIN) * UNIT];
+  const VP = Object.fromEntries(Object.entries(MB).map(([k, [b1, b2]]) => [k, plot(b1, b2)]));
+  function mapper() {
+    const pts = READ.calib.map((c) => st.cal[c.word] && [bark(st.cal[c.word].F1), bark(st.cal[c.word].F2), MB[c.ipa][0], MB[c.ipa][1]]);
+    if (pts.some((q) => !q)) return null;
+    const A = pts.map((q) => [1, q[0], q[1]]);
+    const m1 = solve3(A, pts.map((q) => q[2])), m2 = solve3(A, pts.map((q) => q[3]));
+    if (!m1 || !m2) return null;
+    return (F1, F2) => { const u = bark(F1), v = bark(F2); return plot(m1[0] + m1[1] * u + m1[2] * v, m2[0] + m2[1] * u + m2[2] * v); };
+  }
+  /* 100 on the model's vowel, 0 at (or past) the model's nearest other vowel; halfway is 50 */
+  function score(ipa, x, y) {
+    const [tx, ty] = VP[ipa];
+    let nd = 1e9;
+    for (const k in VP) { if (k === ipa) continue; nd = Math.min(nd, Math.hypot(VP[k][0] - tx, VP[k][1] - ty)); }
+    return Math.max(0, Math.round(100 * (1 - Math.hypot(x - tx, y - ty) / nd)));
+  }
+  function closestVowel(x, y) {
+    let best = null, bd = 1e9;
+    for (const k in VP) { const d = Math.hypot(VP[k][0] - x, VP[k][1] - y); if (d < bd) { bd = d; best = k; } }
+    return best;
+  }
+  /* the hub chart spot for a plotted vowel, to pose the mouth: weighted by closeness to the model's vowels */
+  function chartSpot(x, y) {
+    let sx = 0, sy = 0, sw = 0;
+    for (const k in VP) { const d2 = (VP[k][0] - x) ** 2 + (VP[k][1] - y) ** 2; if (d2 < 1e-6) return READ.vowels[k].slice(0, 2); const w = 1 / (d2 * d2); sx += w * READ.vowels[k][0]; sy += w * READ.vowels[k][1]; sw += w; }
+    return [sx / sw, sy / sw];
+  }
+
+  /* ---------- recording ---------- */
+  let rec = null, recWord = null;
+  async function record(word, done) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { done({ why: "nomic" }); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+    catch (_) { done({ why: "denied" }); return; }
+    const chunks = [], mr = new MediaRecorder(stream);
+    rec = mr; recWord = word; drawLists();
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    mr.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop()); rec = null; recWord = null;
+      const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+      let m = null, url = null;
+      try {
+        const buf = await S.ctx().decodeAudioData(await blob.arrayBuffer());
+        const off = new OfflineAudioContext(1, Math.ceil(buf.duration * SR), SR);
+        const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+        m = measure((await off.startRendering()).getChannelData(0));
+        url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(blob); });
+      } catch (_) { m = { why: "decode" }; }
+      done(m, url);
+    };
+    mr.start();
+    setTimeout(() => { if (mr.state === "recording") mr.stop(); }, READ.seconds * 1000);
+  }
+  const WHY = {
+    quiet: "Too quiet to measure. Move closer to the microphone and try again.",
+    novowel: "No clear vowel heard. Say the word a little longer and try again.",
+    denied: "The microphone is blocked. Allow it in the browser's address bar, then try again.",
+    nomic: "This browser can't record here.",
+    decode: "The recording couldn't be read. Try again.",
+  };
+
+  /* ---------- screen ---------- */
+  function recBtn(w) {
+    if (recWord === w) return '<button class="btn rec-on" data-rec="' + esc(w) + '">■ Stop</button>';
+    return '<button class="btn" data-rec="' + esc(w) + '"' + (rec ? " disabled" : "") + '>● Record</button>';
+  }
+  function drawLists() {
+    $("calList").innerHTML = READ.calib.map((c) => '<div class="rec"><span class="w">' + esc(c.word) + "</span>" + recBtn(c.word) +
+      '<span class="st">' + (st.cal[c.word] ? "✓ heard" : st.calMsg[c.word] ? esc(st.calMsg[c.word]) : "not yet") + "</span></div>").join("");
+    const tuned = !!mapper();
+    $("wordList").innerHTML = READ.words.map((w) => {
+      const r = st.res[w.word];
+      const status = !tuned ? "tune to your voice first" : r && r.msg ? esc(r.msg) : r && r.last !== undefined ? '<span class="pct">' + r.last + "%</span>" : "";
+      return '<div class="rec' + (sel === w.word ? " sel" : "") + '"><span class="w">' + esc(w.word) + "</span>" +
+        (tuned ? recBtn(w.word) : '<button class="btn" disabled>● Record</button>') +
+        '<button class="btn" data-model="' + esc(w.word) + '">▶ Model</button>' +
+        (st.clip[w.word] ? '<button class="btn" data-play="' + esc(w.word) + '">▶ Me</button>' : "") +
+        '<span class="st">' + status + "</span></div>";
+    }).join("");
+  }
+  function chart() {
+    let g = "";
+    for (const k in VP) { const [x, y] = VP[k]; g += '<text x="' + x + '" y="' + (y + 1.5) + '" font-size="5.6" text-anchor="middle" fill="currentColor" fill-opacity=".7" font-family="Charis SIL,Doulos SIL,Noto Serif,Times New Roman,serif">' + esc(k) + "</text>"; }
+    const m = mapper();
+    if (m) READ.calib.forEach((c) => { const p = m(st.cal[c.word].F1, st.cal[c.word].F2); g += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2.2" fill="none" stroke="currentColor" stroke-opacity=".6"/>'; });
+    const w = READ.words.find((v) => v.word === sel), r = st.res[sel], [tx, ty] = VP[w.ipa];
+    g += '<circle cx="' + tx + '" cy="' + ty + '" r="3.2" fill="var(--accent)"/>';
+    if (r && r.x !== undefined) {
+      g += '<line x1="' + tx + '" y1="' + ty + '" x2="' + r.x + '" y2="' + r.y + '" stroke="#e8590c" stroke-dasharray="1.5 1.5" stroke-width=".7"/>';
+      g += '<rect x="' + (r.x - 2.6) + '" y="' + (r.y - 2.6) + '" width="5.2" height="5.2" fill="#e8590c"/>';
+    }
+    $("chart").innerHTML = g;
+    $("chart").setAttribute("aria-label", "Vowel chart: the model's vowel in " + w.word + (r && r.x !== undefined ? ", and yours, " + r.last + "% close" : ""));
+  }
+  function feedback() {
+    const w = READ.words.find((v) => v.word === sel), r = st.res[sel];
+    if (!mapper()) { $("readFb").innerHTML = "<p>Record the three tuning words first.</p>"; return; }
+    if (!r || r.x === undefined) { $("readFb").innerHTML = "<p>Record <b>" + esc(w.word) + '</b>. The vowel scored is <span class="ipa">/' + esc(w.ipa) + "/</span>.</p>"; return; }
+    const [tx, ty] = VP[w.ipa], dx = r.x - tx, dy = r.y - ty;
+    const parts = [], step = 0.35 * UNIT;   // 0.35 Bark
+    if (Math.abs(dy) > step) parts.push(dy > 0 ? "more open: your jaw and tongue are lower than the model's" : "more closed: your tongue is higher than the model's");
+    if (Math.abs(dx) > step) parts.push(dx > 0 ? "further back: your tongue is pulled back" : "further forward: your tongue is pushed forward");
+    const near = closestVowel(r.x, r.y);
+    const sounds = near !== w.ipa ? ' Nearest model vowel: <span class="ipa">/' + esc(near) + "/</span> as in <b>" + esc(READ.vowels[near][2]) + "</b>." : "";
+    $("readFb").innerHTML = "<p><b>" + esc(w.word) + ": " + r.last + "%</b> (first try " + r.first + "%, best " + r.best + "%).</p><p>" +
+      (parts.length ? "Your vowel is " + parts.join(", and ") + "." : "Your vowel is close to the model's.") + sounds + "</p>";
+  }
+  function mouth() {
+    const ctl = S.ctl; if (!ctl || !window.MouthVoice) return;
+    const r = st.res[sel], w = READ.words.find((v) => v.word === sel);
+    const clamp = (v) => Math.max(0, Math.min(100, v));
+    if (r && r.x !== undefined) { const [cx, cy] = chartSpot(r.x, r.y); ctl.pose(MouthVoice.articAt(clamp(cx), clamp(cy)), "Your /" + w.ipa + "/ in " + w.word + ", shown on the model"); }
+    else { const [x, y] = READ.vowels[w.ipa]; ctl.pose(MouthVoice.articAt(x, y), "The model's /" + w.ipa + "/ in " + w.word); }
+  }
+  function report() {
+    const mins = Math.round((Date.now() - st.startedAt) / 60000);
+    const cells = [new Date().toLocaleDateString("en-AU"), "Read aloud", mins + " min"];
+    READ.words.forEach((w) => { const r = st.res[w.word]; cells.push(r && r.first !== undefined ? w.word + " /" + w.ipa + "/ first " + r.first + "% best " + r.best + "%" : w.word + " not tried"); });
+    $("readReport").value = cells.join("\t");
+    $("clips").innerHTML = Object.keys(st.clip).map((k) => '<p class="note">' + esc(k) + ': <audio controls preload="none" src="' + st.clip[k] + '"></audio></p>').join("");
+  }
+  function redraw() { drawLists(); chart(); feedback(); report(); }
+
+  $("readView").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    if (b.dataset.rec) {
+      if (rec) { rec.stop(); return; }
+      const word = b.dataset.rec, isCal = READ.calib.some((c) => c.word === word);
+      if (!isCal) sel = word;
+      record(word, (m, url) => {
+        m = m || { why: "novowel" };
+        if (isCal) {
+          if (m.F1) { st.cal[word] = { F1: m.F1, F2: m.F2 }; delete st.calMsg[word]; } else st.calMsg[word] = WHY[m.why] || WHY.novowel;
+        } else {
+          const r = st.res[word] = st.res[word] || {};
+          if (url) st.clip[word] = url;
+          const map = mapper();
+          if (m.F1 && map) {
+            const [x, y] = map(m.F1, m.F2), pct = score(READ.words.find((v) => v.word === word).ipa, x, y);
+            Object.assign(r, { x, y, last: pct, best: Math.max(r.best || 0, pct), msg: null });
+            if (r.first === undefined) r.first = pct;
+          } else r.msg = WHY[m.why] || WHY.novowel;
+        }
+        persist(); redraw(); mouth();
+      });
+      return;
+    }
+    if (b.dataset.model) {
+      sel = b.dataset.model;
+      const w = READ.words.find((v) => v.word === sel), [x, y] = READ.vowels[w.ipa];
+      if (S.ctl && window.MouthVoice) S.ctl.pose(MouthVoice.articAt(x, y), "The model's /" + w.ipa + "/ in " + w.word);
+      S.sayModel(w.say, 0.5).catch(() => {});
+      drawLists(); chart(); feedback(); return;
+    }
+    if (b.dataset.play) { sel = b.dataset.play; new Audio(st.clip[sel]).play().catch(() => {}); redraw(); mouth(); return; }
+  });
+  $("readCopy").addEventListener("click", () => { $("readReport").select(); (navigator.clipboard ? navigator.clipboard.writeText($("readReport").value) : Promise.reject()).catch(() => document.execCommand("copy")); });
+  document.addEventListener("tasktab", (e) => { if (e.detail === "readView") { redraw(); mouth(); } });
+  redraw();
+  window.__read = { measure, mapper, score, st, SR, VP, chartSpot, set(o) { if (o.order) ORDER = o.order; if (o.bw) BW = o.bw; } };
+})();
+</script>
+</body>
+</html>
