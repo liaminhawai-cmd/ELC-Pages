@@ -241,11 +241,10 @@
       // anchored to the anatomy, but always kept inside the panel and above the caption
       const put = (text, p, dx, dy, align) => {
         // a part outside this zoom (the vocal folds in a lips close-up) gets no label
-        const ax = r.X(p), ay = r.Y(p);
+        const ax = w - r.X(p), ay = r.Y(p);     // the drawing is mirrored
         if (ax < 0 || ax > w || ay < 0 || ay > h - CAPTION_PX) return;
         const tw = ctx.measureText(text).width;
-        let x = ax + dx;
-        let left = align === "center" ? x - tw / 2 : x;
+        let left = align === "center" ? ax - tw / 2 : ax - dx - tw;
         left = Math.max(4, Math.min(w - 4 - tw, left));
         const y = Math.max(8, Math.min(h - CAPTION_PX - 4, r.Y(p) + dy));
         ctx.textAlign = "left";
@@ -253,6 +252,7 @@
       };
       const mid = (pts) => pts[Math.floor(pts.length / 2)];
       ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.font = "600 11px system-ui, -apple-system, Segoe UI, sans-serif";
       ctx.fillStyle = "rgba(196, 228, 255, 0.82)";
       ctx.textBaseline = "middle";
@@ -298,7 +298,7 @@
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(-dpr, 0, 0, dpr, canvas.width, 0);   // mirrored: faces left, like the chart
       r.draw(ctx, model, f, cur, tele, tele ? PHYSICS : FLAGS, { hover: null, drag: null, showHandles: false, dt, formants: [], slots: [], info: [] });
       labels(f);
       if (useGlow) glow.apply(canvas, ctx, dpr);
@@ -355,10 +355,53 @@
     return ctl;
   }
 
+  /* A faint, still copy of the head behind a vowel chart, facing left like the chart, sized so
+     the mouth's space fills it: just behind the teeth (x 5.2 cm) at the chart's front edge
+     (opts.frontPct, % of the container), the palate (y 9.6) at the top, a low tongue (y 5.0) at
+     the bottom. The rest of the head runs off the edges. Redrawn when the chart resizes. */
+  const SHADOW_FRONT = 5.2, SHADOW_TOP = 9.6, SHADOW_BOTTOM = 5.0;
+  const shadowROs = new WeakMap();
+  function shadow(container, opts) {
+    let cv = container.querySelector(":scope > canvas.mv-shadow");
+    if (!cv) {
+      cv = document.createElement("canvas");
+      cv.className = "mv-shadow"; cv.setAttribute("aria-hidden", "true");
+      container.prepend(cv);
+    }
+    cv.__draw = () => {
+      if (!lib || !model || !cv.isConnected) return;
+      const b = container.getBoundingClientRect();
+      if (b.width < 20 || b.height < 20) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.round(b.width * dpr); cv.height = Math.round(b.height * dpr);
+      const c = cv.getContext("2d"), r = new lib.AnatomyRenderer();
+      r.resize(b.width, b.height);
+      const s = b.height / (SHADOW_TOP - SHADOW_BOTTOM), front = b.width * ((opts && opts.frontPct) || 0) / 100;
+      r.scale = s; r.ox = b.width - front - SHADOW_FRONT * s; r.oy = SHADOW_TOP * s;
+      c.setTransform(-dpr, 0, 0, dpr, cv.width, 0);
+      const a = Object.assign({}, rest);
+      r.draw(c, model, model.frame(a), a, null, FLAGS, { hover: null, drag: null, showHandles: false, dt: 1 / 60, formants: [], slots: [], info: [] });
+    };
+    // never the reason the engine downloads: draw once something else has loaded it
+    if (status === "ready") cv.__draw();
+    else if (status === "off") cv.remove();
+    else {
+      const once = (st) => {
+        if (st === "ready") { listeners.delete(once); cv.__draw(); }
+        else if (st === "off") { listeners.delete(once); cv.remove(); }
+      };
+      listeners.add(once);
+    }
+    if (!shadowROs.has(container) && typeof ResizeObserver === "function") {
+      const ro = new ResizeObserver(() => { const sc = container.querySelector(":scope > canvas.mv-shadow"); if (sc && sc.__draw) sc.__draw(); });
+      ro.observe(container); shadowROs.set(container, ro);
+    }
+  }
+
   window.MouthView = {
     get status() { return status; },
     get reason() { return reason; },
-    supported, load, attach, describe, plan,
+    supported, load, attach, describe, plan, shadow,
     cropFor(place) { return PLACE_CROPS[place] || VOWEL_CROP; },
     onChange(fn) { listeners.add(fn); },
     VOWEL_CROP,

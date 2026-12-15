@@ -104,8 +104,22 @@ were measured, not listened to (`build/teacher-match/`):
   `ACCENTS.aus.dips` (Aussie only; other accents untouched), with `chipAt` where chips
   collided; her hold–glide–hold timing, doubled for watching, is `t` on each diphthong.
   Her "my" fronts far more than it rises (F1 stays ~870–940 Hz), so it is drawn low; that is
-  her recording, not a tracking miss. Paths are still straight lines: her tracks curve
-  (e.g. "go" dips then rises) — drawing them as curves is a possible next step.
+  her recording, not a tracking miss.
+- **Curved paths — done** (she said the straight lines weren't hers). `formants.js` now gives
+  each diphthong 10 points at equal time steps from her onset to where her glide ends (so the
+  spacing carries her speed), lightly smoothed; `ACCENTS.aus.dips[...].path` + `t:[0, ms×2,
+  hold×2]`. `accDip` passes `path`; `dipPath(d)` (straight line when there is none),
+  `pathAt(P,u)` (time-linear on her points, eased on a straight line) and `dipSVGPath(P)`
+  (Catmull–Rom curve) drive the chart's trail, `flyDot` (dot and mouth) and `playDip` (the
+  voice is set frame by frame along the curve).
+- **The mouth faces left** (she asked, so the chart lines up with the mouth): `view.js` draws
+  CHIMERA mirrored (`setTransform(-dpr, 0, 0, dpr, width, 0)`); labels are drawn unmirrored at
+  mirrored places. The hand-drawn head already faced left.
+- **A very faint still head behind each vowel chart** (she asked): `MouthView.shadow(chart,
+  {frontPct: cpx(0)})`, rest pose, mirrored, scaled so behind-the-teeth (5.2 cm) sits at the
+  chart's front edge, the palate (9.6) at the top and a low tongue (5.0) at the bottom;
+  CSS `.mv-shadow` opacity .1, greyed. It never triggers the engine download: it draws when
+  something else has loaded it.
 - **Her recording with the mouth moving in time — done.** `hookRecSync(sym)` (end of
   `showDetail`) measures the panel's recording in the browser (`recTimes(url)`: fetch,
   `decodeAudioData`, onset/offset = 10 ms slices within 35 dB of its loudest; cached, so a

@@ -143,6 +143,8 @@
     .cutaway{flex:0 0 clamp(260px,34%,340px);height:auto;aspect-ratio:.84;margin:0}
   }
   .cutaway[hidden]{display:none!important}
+  .vowel-inner .mv-shadow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.1;filter:grayscale(1) brightness(.4)}
+  @media (prefers-color-scheme:dark){ .vowel-inner .mv-shadow{opacity:.12;filter:grayscale(1) brightness(1.5)} }
   .cutaway.cons-cut{position:relative;top:auto;width:100%;max-width:none;margin:6px 0 0;height:clamp(170px,26vh,230px);z-index:auto}
   .cons-cut-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .recbox{margin-top:10px;padding:8px 10px 6px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
@@ -285,7 +287,7 @@
 <footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays a computer voice, and each sound's panel has your teacher's recording to copy. The voice, and the mouth drawn with the charts and consonants, come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram (consonants then play the teacher's recording). Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
 <script src="pronunciation-mouth/voice.js?v=20261215-view-7"></script>
-<script src="pronunciation-mouth/view.js?v=20261215-view-8"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-view-9"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.
@@ -362,8 +364,12 @@ const ACCENTS = {
   /* Aussie diphthongs: start and end measured from the teacher's own recordings (Dec 2026,
      pronunciation-mouth/build/teacher-match/formants.js: her formant tracks placed on this
      chart through her single vowels). Her "my" fronts far more than it rises. */
-  aus:{ label:"Aussie", vowels:{}, dips:{ "/eɪ/":{from:[28,65],to:[14,6],chipAt:[25,52]}, "/aɪ/":{from:[65,85],to:[26,84]},
-    "/ɔɪ/":{from:[81,39],to:[24,26]}, "/əʉ/":{from:[76,73],to:[53,32]}, "/aʊ/":{from:[22,68],to:[71,76],chipAt:[19,80]} } },
+  aus:{ label:"Aussie", vowels:{}, dips:{
+    "/eɪ/":{path:[[28,65],[26,61],[22,52],[20,41],[19,31],[21,25],[22,20],[20,13],[17,7],[14,4]],t:[0,1140,80],chipAt:[25,52]},
+    "/aɪ/":{path:[[65,85],[65,84],[64,85],[64,85],[65,84],[65,83],[56,81],[44,78],[32,80],[24,87]],t:[0,860,20]},
+    "/ɔɪ/":{path:[[81,39],[81,39],[80,38],[79,37],[78,39],[75,44],[68,51],[56,53],[40,45],[24,27]],t:[0,640,180]},
+    "/əʉ/":{path:[[76,73],[76,74],[74,76],[70,78],[67,77],[62,66],[56,54],[52,45],[51,40],[53,32]],t:[0,740,120]},
+    "/aʊ/":{path:[[22,68],[22,68],[23,69],[26,70],[28,72],[31,74],[42,77],[55,80],[66,79],[70,77]],t:[0,800,160],chipAt:[19,80]} } },
   nz:{ label:"Kiwi",
     vowels:{ "/ɪ/":{x:50,y:40,sym:"/ɘ/"}, "/e/":{x:14,y:26}, "/æ/":{x:16,y:56},
       "/ɜː/":{x:38,y:36,sym:"/ɵː/"}, "/aː/":{x:66,y:88,sym:"/ɐː/"} },
@@ -390,7 +396,31 @@ if(!ACCENTS[accent]) accent="aus";
 const accVowel=o=>{ const ov=ACCENTS[accent].vowels[o.s]||{};
   return {...o, x:ov.x!==undefined?ov.x:o.x, y:ov.y!==undefined?ov.y:o.y, showSym:ov.sym||o.s}; };
 const accDip=d=>{ const ov=ACCENTS[accent].dips[d.s]||{};
-  return {...d, from:ov.from||d.from, to:ov.to||d.to, chipAt:ov.chipAt||d.chipAt, showSym:ov.sym||d.s}; };
+  const P=ov.path||null;
+  return {...d, from:P?P[0]:(ov.from||d.from), to:P?P[P.length-1]:(ov.to||d.to), path:P, t:ov.t||d.t,
+    chipAt:ov.chipAt||d.chipAt, showSym:ov.sym||d.s}; };
+/* a diphthong's path: the teacher's measured curve where there is one, else a straight line */
+const dipPath=d=>d.path||[d.from,d.to];
+/* where along it at time fraction u: her points are equal time steps (so they carry her speed);
+   a straight line eases in and out */
+function pathAt(P,u){
+  u=Math.max(0,Math.min(1,u));
+  if(P.length<3){ const e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2; return [P[0][0]+(P[1][0]-P[0][0])*e, P[0][1]+(P[1][1]-P[0][1])*e]; }
+  const f=u*(P.length-1), i=Math.min(P.length-2,Math.floor(f)), k=f-i;
+  return [P[i][0]+(P[i+1][0]-P[i][0])*k, P[i][1]+(P[i+1][1]-P[i][1])*k];
+}
+/* the same path for the chart's SVG: a smooth curve through her points (Catmull–Rom) */
+function dipSVGPath(P){
+  const X=p=>CX(cpx(p[0])), Y=p=>(+p[1]).toFixed(1);
+  if(P.length<3) return `M${X(P[0])},${Y(P[0])} L${X(P[1])},${Y(P[1])}`;
+  let s=`M${X(P[0])},${Y(P[0])}`;
+  for(let i=0;i<P.length-1;i++){
+    const p0=P[Math.max(0,i-1)], p1=P[i], p2=P[i+1], p3=P[Math.min(P.length-1,i+2)];
+    const c1=[p1[0]+(p2[0]-p0[0])/6, p1[1]+(p2[1]-p0[1])/6], c2=[p2[0]-(p3[0]-p1[0])/6, p2[1]-(p3[1]-p1[1])/6];
+    s+=` C${X(c1)},${Y(c1)} ${X(c2)},${Y(c2)} ${X(p2)},${Y(p2)}`;
+  }
+  return s;
+}
 
 /* Tongue twisters — from the phonics notebook */
 const TWISTERS = {
@@ -905,9 +935,19 @@ const DIP_HOLD_A=200, DIP_GLIDE=950, DIP_HOLD_B=260;
 /* each diphthong's hold–glide–hold, in the teacher's proportions (her recordings, doubled) */
 const dipTime=d=>d.t||[DIP_HOLD_A,DIP_GLIDE,DIP_HOLD_B];
 function playDip(d0){
-  const d=accDip(d0), v=makeVoice(), [ha,gl,hb]=dipTime(d);
-  v.set(d.from[0],d.from[1],.001);
-  setTimeout(()=>v.glide(d.from[0],d.from[1],d.to[0],d.to[1],gl),ha);
+  const d=accDip(d0), v=makeVoice(), [ha,gl,hb]=dipTime(d), P=dipPath(d);
+  v.set(P[0][0],P[0][1],.001);
+  if(P.length<3) setTimeout(()=>v.glide(d.from[0],d.from[1],d.to[0],d.to[1],gl),ha);
+  else{
+    /* along the teacher's curve, frame by frame, as a finger dragging it would */
+    const t0=performance.now()+ha;
+    const step=()=>{
+      const k=(performance.now()-t0)/gl;
+      if(k>=0){ const [x,y]=pathAt(P,k); v.set(x,y); }
+      if(k<1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   setTimeout(()=>v.stop(),ha+gl+hb);
   flyDot(d);
 }
@@ -925,8 +965,8 @@ function flyDot(d0,tOver){
   const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
   const face=faceOf("dipChart");
   const step=now=>{
-    const k=Math.max(0,Math.min(1,(now-t0)/dur)), e=ease(k);
-    const px=d.from[0]+(d.to[0]-d.from[0])*e, py=d.from[1]+(d.to[1]-d.from[1])*e;
+    const k=Math.max(0,Math.min(1,(now-t0)/dur)), e=d.path?k:ease(k);
+    const [px,py]=pathAt(dipPath(d),k);
     dot.style.display="block";
     dot.style.left=cpx(px)+"%"; dot.style.top=py+"%";
     if(face) face.set(px,py);
@@ -1196,6 +1236,7 @@ function drawVowels(){
   el.innerHTML=(mv?modelChartSVG():chartSVG())+VOWELS.map(v0=>{const v=accVowel(v0);
     return `<span style="position:absolute;left:${cpx(v.x)}%;top:${v.y}%">${chipHTML(v,"vowelph")}</span>`;}).join("")+
     `<div class="glidedot"></div>`;
+  if(mv&&window.MouthView) MouthView.shadow(el,{frontPct:cpx(0)});
   faceCtls.vowelChart=(mv&&cutCtl("vowCut"))||makeFaceCtl(el);   /* innerHTML above replaced the jaw/tongue nodes — rebind */
 }
 function drawDips(){
@@ -1204,9 +1245,10 @@ function drawDips(){
   const cut=document.getElementById("dipCut"); if(cut) cut.hidden=!mv;
   el.innerHTML=(mv?modelChartSVG():chartSVG())+
     `<svg viewBox="0 0 135 100" preserveAspectRatio="none">${DIPHTHONGS.map((d0,i)=>{const d=accDip(d0);
-      return `<path class="dpath" id="dp${i}" d="M${CX(cpx(d.from[0]))},${d.from[1]} L${CX(cpx(d.to[0]))},${d.to[1]}" pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1"/>`;}).join("")}</svg>`+
+      return `<path class="dpath" id="dp${i}" d="${dipSVGPath(dipPath(d))}" pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1"/>`;}).join("")}</svg>`+
     DIPHTHONGS.map(d0=>{const d=accDip(d0);const at=d.chipAt||d.from;return `<span style="position:absolute;left:${cpx(at[0])}%;top:${at[1]}%">${chipHTML(d,"vowelph")}</span>`;}).join("")+
     `<div class="glidedot"></div>`;
+  if(mv&&window.MouthView) MouthView.shadow(el,{frontPct:cpx(0)});
   faceCtls.dipChart=(mv&&cutCtl("dipCut"))||makeFaceCtl(el);       /* same — the svg was just rebuilt, old jaw/tongue refs are stale */
   document.getElementById("dipChips").innerHTML=DIPHTHONGS.map((d,i)=>
     `<span><button class="ph vowelph" data-s="${esc(d.s)}" data-dp="${i}" style="min-width:0">

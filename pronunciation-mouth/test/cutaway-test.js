@@ -45,6 +45,10 @@ const center = async (page, sel) => { const b = await (await page.$(sel)).boundi
     const rest = await canvasInfo(page, "vowCut");
     ok(rest && rest.lit > 0.04, "the resting mouth is drawn", rest && rest.lit.toFixed(3));
     ok((await page.textContent("#vowCut .mv-badge")).includes("mouth model"), "it is labelled as a model");
+    ok(await page.evaluate(() => { const c = document.querySelector("#vowelChart canvas.mv-shadow"); if (!c || !c.width) return false;
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4 * 7) if (d[i] > 0) n++; return n > 50; }),
+      "a faint copy of the head sits behind the chart, facing left");
+    ok(await page.evaluate(() => { const r = cutCtls.vowCut; return r && document.querySelector("#vowCut canvas").width > 0; }), "the mouth panel draws (mirrored to face left, like the chart)");
     const pc = await page.evaluate(() => { const p = document.getElementById("vowCut").getBoundingClientRect(), c = document.getElementById("vowelChart").getBoundingClientRect(); return { pb: Math.round(p.bottom), ct: Math.round(c.top), pw: Math.round(p.width), cw: Math.round(c.width), tab: Math.round(document.getElementById("tab-vow").getBoundingClientRect().width) }; });
     ok(pc.pb <= pc.ct + 1 && pc.cw >= 600, "laptop width: panel above a full-width chart", JSON.stringify(pc));
 

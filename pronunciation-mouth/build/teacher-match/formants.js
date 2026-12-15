@@ -130,8 +130,17 @@ for (const [id, ipa] of lines(dipIds)) {
   const seg = []; let tot = 0; for (let i = 1; i < n; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
   let acc = 0, i10 = 0, i90 = n - 1; for (let i = 0; i < seg.length; i++) { acc += seg[i]; if (acc < 0.1 * tot) i10 = i + 1; if (acc <= 0.9 * tot) i90 = i + 1; }
   const T = tr[n - 1].t - tr[0].t, holdA = tr[i10].t - tr[0].t, glide = tr[i90].t - tr[i10].t, holdB = tr[n - 1].t - tr[i90].t;
-  const path = [0.12, 0.3, 0.5, 0.7, 0.88].map((q) => at(q).map(clamp));
-  dips[ipa] = { from: from.map(clamp), to: to.map(clamp), path, ms: Math.round(T * 1000), holdA: Math.round(holdA * 1000), glide: Math.round(glide * 1000), holdB: Math.round(holdB * 1000) };
-  console.log(`  /${ipa}/`.padEnd(8) + `from (${dips[ipa].from}) to (${dips[ipa].to})  path ${JSON.stringify(path)}  ${dips[ipa].ms} ms: hold ${dips[ipa].holdA}, glide ${dips[ipa].glide}, hold ${dips[ipa].holdB}`);
+  // her path from onset to where the glide ends: 10 points at equal time steps (so the spacing
+  // carries her speed: bunched where she lingers), lightly smoothed, ends pinned to from/to
+  const N = 10, span = pts.slice(0, ki + 1), raw = [];
+  for (let j = 0; j < N; j++) {
+    const pos = j * (span.length - 1) / (N - 1), i0 = Math.floor(pos), f = pos - i0, A = span[i0], B = span[Math.min(span.length - 1, i0 + 1)];
+    raw.push([A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]);
+  }
+  raw[0] = from; raw[N - 1] = to;
+  const path = raw.map((q, j) => (j === 0 || j === N - 1 ? q : [(raw[j - 1][0] + q[0] + raw[j + 1][0]) / 3, (raw[j - 1][1] + q[1] + raw[j + 1][1]) / 3])).map((q) => q.map(clamp));
+  const msPath = Math.round((tr[ki].t - tr[0].t) * 1000), msHold = Math.round((tr[n - 1].t - tr[ki].t) * 1000);
+  dips[ipa] = { from: path[0], to: path[N - 1], path, ms: msPath, hold: msHold };
+  console.log(`  /${ipa}/`.padEnd(8) + `${msPath} ms then hold ${msHold}: ${JSON.stringify(path)}`);
 }
 if (outFile) fs.writeFileSync(outFile, JSON.stringify({ map: M, vowels: rows.map((r) => ({ ipa: r.ipa, F1: Math.round(r.F1), F2: Math.round(r.F2) })), dips }, null, 1));
