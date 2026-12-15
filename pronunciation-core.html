@@ -124,6 +124,12 @@
   .accbar button{font-size:.72rem;padding:3px 10px;border-radius:999px;border:1px solid var(--line);
     background:var(--card);cursor:pointer;color:var(--muted);font-weight:700}
   .accbar button.on{background:var(--accent);color:#fff;border-color:transparent}
+  .voicebar{display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle;align-items:center;flex-wrap:wrap}
+  .voicebar button{font-size:.72rem;padding:3px 10px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);cursor:pointer;color:var(--muted);font-weight:700}
+  .voicebar button.on{background:var(--accent);color:#fff;border-color:transparent}
+  .voicebar button:disabled{opacity:.45;cursor:default}
+  .voicebar .vnote{font-size:.72rem;color:var(--muted)}
   .glidedot{position:absolute;width:15px;height:15px;border-radius:50%;background:var(--accent);
             box-shadow:0 0 12px var(--accent);transform:translate(-50%,-50%);pointer-events:none;z-index:6;display:none}
   .vowel-inner .ph{touch-action:none}
@@ -221,13 +227,13 @@
 
   <section class="panel" id="tab-vow">
     <h2 class="sec">Vowels</h2>
-    <p class="hint">Where your tongue sits in your mouth — front is towards your teeth, close is towards the roof. <b>Press a vowel to hear it. Hold it and drag anywhere to bend it into other sounds.</b> Accent: <span class="accbar" data-accbar></span></p>
+    <p class="hint">Where your tongue sits in your mouth — front is towards your teeth, close is towards the roof. <b>Press a vowel to hear it. Hold it and drag anywhere to bend it into other sounds.</b> Accent: <span class="accbar" data-accbar></span> Voice for press-and-drag: <span class="voicebar" data-voicebar></span></p>
     <div class="vowel-wrap"><div class="vowel-inner" id="vowelChart"></div></div>
   </section>
 
   <section class="panel" id="tab-dip">
     <h2 class="sec">Diphthongs</h2>
-    <p class="hint">Two vowels in one — your mouth <b>moves</b>. Tap one to watch the dot travel — or press and hold anywhere, then drag, to glide it yourself. Accent: <span class="accbar" data-accbar></span></p>
+    <p class="hint">Two vowels in one — your mouth <b>moves</b>. Tap one to watch the dot travel — or press and hold anywhere, then drag, to glide it yourself. Accent: <span class="accbar" data-accbar></span> Voice for press-and-drag: <span class="voicebar" data-voicebar></span></p>
     <div class="vowel-wrap"><div class="vowel-inner" id="dipChart"></div></div>
     <div class="chips" id="dipChips" style="margin-top:11px"></div>
   </section>
@@ -252,8 +258,9 @@
   </div>
 </main>
 
-<footer>Sounds and example words from our own Australian English phoneme map. Vowel sounds are synthesised in your browser until a teacher recording exists for them. Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
+<footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays your teacher's recording when there is one. Pressing and dragging on the vowel charts plays a computer voice: a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth. Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
+<script src="pronunciation-mouth/voice.js?v=20261209-mouth-1"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.
@@ -730,7 +737,7 @@ function formantsFor(x,y){
     return barkToHz(bark);
   });
 }
-function makeVoice(){
+function makeSimpleVoice(){
   const c=audioCtx(), t=c.currentTime;
   const src=c.createOscillator(); src.type="sawtooth";
   src.frequency.setValueAtTime(132,t);
@@ -767,6 +774,29 @@ function makeVoice(){
     }
   };
 }
+/* The mouth model (pronunciation-mouth/voice.js: CHIMERA's simulated airway) when this device
+   can run it and the Simple switch isn't on; otherwise the simple synth above. If the model
+   can't start in the middle of a press, that press carries on with the simple synth. */
+let voicePref="mouth";
+try{ voicePref=localStorage.getItem("elc_pron_voice")==="simple"?"simple":"mouth"; }catch(_){}
+function makeVoice(){
+  const M=window.MouthVoice;
+  if(voicePref==="mouth"&&M&&M.status!=="off"){
+    const v=M.voice(audioCtx(),makeSimpleVoice);
+    if(v) return v;
+  }
+  return makeSimpleVoice();
+}
+function drawVoicebar(){
+  const M=window.MouthVoice, off=!M||M.status==="off", mouth=voicePref==="mouth"&&!off;
+  const note=off?`The mouth model is off: ${M?M.reason:"it did not load"}.`:(mouth&&M.status==="loading"?"Loading the mouth model…":"");
+  document.querySelectorAll("[data-voicebar]").forEach(el=>{
+    el.innerHTML=`<button data-voice="mouth" class="${mouth?"on":""}"${off?" disabled":""} title="A computer model of a human mouth and throat (CHIMERA). A model, not a person.">Mouth model</button>`+
+      `<button data-voice="simple" class="${mouth?"":"on"}" title="The simple synth: a buzz through three filters.">Simple</button>`+
+      (note?`<span class="vnote">${esc(note)}</span>`:"");
+  });
+}
+if(window.MouthVoice){ MouthVoice.setAccent(accent); MouthVoice.onChange(drawVoicebar); }
 function playVowelAt(x,y,ms=650){
   const v=makeVoice(); v.set(x,y,.001);
   const f=faceOf("vowelChart"); if(f) f.set(x,y);
@@ -1175,6 +1205,7 @@ document.addEventListener("click",e=>{
   if(tab){
     document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===tab)));
     document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("on",p.id==="tab-"+tab.dataset.tab));
+    if((tab.dataset.tab==="vow"||tab.dataset.tab==="dip")&&voicePref==="mouth"&&window.MouthVoice) MouthVoice.preload();
     return;
   }
   const ph=e.target.closest(".ph");
@@ -1196,9 +1227,18 @@ document.addEventListener("click",e=>{
     }
     showDetail(ph.dataset.s); return;
   }
+  const vb=e.target.closest("[data-voice]");
+  if(vb){
+    if(vb.disabled) return;
+    voicePref=vb.dataset.voice;
+    try{ localStorage.setItem("elc_pron_voice",voicePref); }catch(_){}
+    if(voicePref==="mouth"&&window.MouthVoice) MouthVoice.preload();
+    drawVoicebar(); return;
+  }
   const acc=e.target.closest("[data-accent]");
   if(acc){
     accent=acc.dataset.accent;
+    if(window.MouthVoice) MouthVoice.setAccent(accent);
     try{ localStorage.setItem("elc_pron_accent",accent); }catch(_){}
     drawAccbar(); drawVowels(); drawDips();
     const open=document.querySelector(".detail .big");
@@ -1399,7 +1439,7 @@ function syncTopbarH(){
 }
 window.addEventListener("resize",syncTopbarH);
 
-drawAll(); drawStress(); drawPatterns(); drawFocusArea(); drawL1Area(); drawAccbar(); refreshProgress(); syncTopbarH();
+drawAll(); drawStress(); drawPatterns(); drawFocusArea(); drawL1Area(); drawAccbar(); drawVoicebar(); refreshProgress(); syncTopbarH();
 
 /* deep link from the Phonics trainer: ?sound=aɪ opens that sound's tab and detail */
 (function openLinkedSound(){
