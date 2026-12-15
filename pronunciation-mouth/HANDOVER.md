@@ -1,0 +1,111 @@
+# Handover: the mouth view (CHIMERA cutaway) in the Pronunciation Hub
+
+For whoever continues this work (person or AI). Read this first, then `README.md` in
+this folder. Keep this file current: update the status list in the same commit as the
+work.
+
+## What the teacher asked for
+
+"Full integration" of CHIMERA's live side-view cutaway of the head into the hub
+(Dec 2026), saved incrementally so the work can be handed over at any point. The
+press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **picture**.
+
+## Decisions already taken
+
+- **The view follows the voice switch.** "Mouth model" voice → CHIMERA's cutaway;
+  "Simple" voice, or the engine is off on this device → the hand-drawn diagram from
+  `pronunciation-enhancer.part*.txt` exactly as before. No second switch, and the
+  picture always comes from the model that makes the sound.
+- **CHIMERA's dark, glowing look is kept** (the teacher liked it). Not re-themed.
+- **Layout in mouth-model mode:** the cutaway gets its own black panel; the vowel chart
+  then uses its full width (no head drawn inside it), which also un-cramps the chips.
+  Desktop: panel left, chart right. Phones (≤ 640 px): panel above the chart, sticky,
+  so it stays on screen while a finger drags on the chart.
+- **The Phonics trainer is not touched.** `Phonics/anatomy.js` and the enhancer are the
+  SAME hand-drawn artwork; that stays true, because the enhancer is still the fallback.
+- **No 3D head** (three.js, GPU-heavy for school devices).
+
+## Status
+
+- [x] **Step 1 — tools, bundle, tests, this file.** Nothing on the site loads them yet.
+- [ ] **Step 2 — vowels and diphthongs.** `view.js` (window.MouthView), crop to the mouth
+      and throat, labels, adaptive glow, reduced motion, text alternative; hub layout;
+      tied to the voice switch; hand-drawn fallback; `test/cutaway-test.js`.
+- [ ] **Step 3 — live airflow and pressure.** `worklet.js` posts engine telemetry while a
+      mouth view is on screen; the view uses the engine's actual articulation (exact sync)
+      and turns on the renderer's `pressure` and `particles` overlays; physics is dropped
+      first on slow devices.
+- [ ] **Step 4 — consonants.** The consonant detail shows the cutaway zoomed to the place
+      of articulation, looping the gesture from the engine's planner (`planPhrases` →
+      `engine_schedule` in the worklet, muted); tapping still plays the teacher recording;
+      the hand-drawn close-up stays as the fallback.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `cutaway.js` | CHIMERA's renderer (`src/ui/render`, unchanged) as one classic script setting `window.ChimeraCutaway` = { AnatomyRenderer, Glow, VoiceModel, NEUTRAL, ARTIC_KEYS }. Generated. |
+| `build/make-cutaway.mjs` | Builds `cutaway.js` with Bun from a CHIMERA checkout (pinned to ea1e935). |
+| `build/cutaway/entry.ts` | What the bundle exposes. |
+| `build/cutaway/chimera-shim.ts` | Replaces CHIMERA's wasm loader so the bundle uses the engine the page already compiled. |
+| `test/bundle-check.js` | Loads the engine + `cutaway.js` in Chromium and draws one pose. |
+| `test/hub-test.js` | The voice tests (31 checks). |
+| `test/smoke.js` | Every tab of the hub still works. |
+
+## How it fits together
+
+1. `voice.js` compiles `chimera.wasm` once (`MouthVoice.preload()`), for the worklet.
+2. The view instantiates that same compiled module on the page
+   (`WebAssembly.instantiate(module, {})`), sets `globalThis.__elcChimeraExports`, then
+   adds a `<script src="cutaway.js">`. **Order matters:** CHIMERA's `engine.ts` calls the
+   engine's `catalog` while it is being evaluated.
+3. Per frame: `articulation = MouthVoice.articAt(x, y)` (the same mapping the voice
+   uses) → `model.frame(articulation)` (0.55 ms) → `renderer.draw(...)` → `glow.apply(...)`.
+4. CHIMERA frames the whole head; at hub sizes the mouth is tiny. After `renderer.resize(w,h)`
+   override `renderer.scale/ox/oy` to fit a crop box in body cm (spike used
+   x −2.2…8.6, y 1.2…12.2; include down to y ≈ −1 to show the vocal folds for vowels).
+5. The glow pass is nearly all the cost (14–50 ms/frame with it vs 2–6 ms without on a 4×
+   slowed CPU, headless): measure frame time and switch the glow off when it is slow.
+
+Renderer call, as CHIMERA's `AnatomyView.tsx` does it:
+`r.draw(ctx, model, frame, artic, tele|null, {pressure, particles, grid, calipers}, {hover:null, drag:null, showHandles:false, dt, formants:[], slots:[], info:[]})`,
+after filling the canvas black and `ctx.setTransform(dpr,0,0,dpr,0,0)`; then
+`glow.apply(canvas, ctx, dpr)`.
+
+## Build and test
+
+```sh
+# rebuild the bundle (needs bun; no npm install)
+git clone https://github.com/jamesondh/chimera-vocal-synth /somewhere/chimera
+git -C /somewhere/chimera checkout ea1e935
+CHIMERA=/somewhere/chimera bun pronunciation-mouth/build/make-cutaway.mjs
+
+# browser tests: serve the repo root on 127.0.0.1:8863, then
+python3 -m http.server 8863 --bind 127.0.0.1 &
+node pronunciation-mouth/test/bundle-check.js
+node pronunciation-mouth/test/hub-test.js     # prints ALL HUB CHECKS PASS
+node pronunciation-mouth/test/smoke.js        # prints SMOKE TEST PASSES
+```
+Playwright must be installed (`require("playwright")`); requests to `*.github.io` are
+blocked or aborted in the tests on purpose (offline).
+
+## Things that will bite
+
+- **The enhancer overrides core functions** at load: `window.chartSVG`, `makeFaceCtl`,
+  `mouthDiagram`, and wraps `showDetail`, then calls `drawVowels()`/`drawDips()` again.
+  Mode switches must go through the core's `drawVowels()`/`drawDips()` so both layers agree.
+- **Chart geometry:** `CHART_OFF`/`CHART_SCALE` in `pronunciation-core.html` place the
+  trapezium (44% / .54 leaves room for the hand-drawn head). Pointer → chart mapping,
+  chips, glide dot and diphthong paths all use them; the enhancer's own `chartX` is
+  hard-coded to the same numbers.
+- **Playwright can't intercept AudioWorklet module requests:** `hub-test.js` patches
+  `AudioWorklet.prototype.addModule` in an init script instead.
+- **Cache-busting:** bump the `?v=` on the `voice.js` script tag (it passes its query on
+  to `chimera.wasm` and `worklet.js`) and the `build` string in `pronunciation.html` and
+  `pronunciation-enhancer.js` whenever these files change.
+- **Pushing:** the ELC-Pages clone used so far was shallow; push with
+  `git -c push.negotiate=true push`. Other sessions push to main too: fetch and merge
+  before pushing; never force-push.
+- **House rules** (AGENTS.md): no student or staff names anywhere; say in each commit
+  message what privacy and licence checks were done; keep UI text honest that this is a
+  model, not a person.
