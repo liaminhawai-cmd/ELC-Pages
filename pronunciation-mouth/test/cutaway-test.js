@@ -61,7 +61,7 @@ const center = async (page, sel) => { const b = await (await page.$(sel)).boundi
     ok(aInfo.hash !== iInfo.hash, "dragging to /aː/ changes the drawing");
     ok(/low/.test(aCap) && /jaw wide open/.test(aCap), "at /aː/: caption says low, jaw wide open", JSON.stringify(aCap));
     if (SHOTS) await page.screenshot({ path: SHOTS + "/mv-desktop-drag.png" });
-    await page.mouse.up(); await wait(900);
+    await page.mouse.up(); await wait(2200);   // the sound dies away (~1.3 s), then it stops
     const f1 = await page.evaluate(() => cutCtls.vowCut.frames); await wait(500);
     const f2 = await page.evaluate(() => cutCtls.vowCut.frames);
     ok(f2 === f1, "after letting go it settles and stops drawing", `${f1} → ${f2}`);
@@ -95,6 +95,35 @@ const center = async (page, sel) => { const b = await (await page.$(sel)).boundi
     await page.mouse.move(ix, iy); await page.mouse.down(); await wait(300); await page.mouse.up();
     await page.click('[data-accent="aus"]');
     ok(errors.length === 0, "no page errors (desktop)", errors.join(" | "));
+    await ctx.close();
+  }
+
+  /* ---------------- live airflow and pressure while the model sounds ---------------- */
+  {
+    const { ctx, page, errors } = await open(browser, { viewport: { width: 1100, height: 900 } });
+    await page.click('[data-tab="vow"]');
+    await page.waitForFunction(() => window.MouthView && MouthView.status === "ready", null, { timeout: 30000 });
+    await wait(400);
+    const before = await page.evaluate(() => cutCtls.vowCut.teleFrames);
+    await page.$eval('#vowelChart .ph[data-s="/aː/"]', (el) => el.scrollIntoView({ block: "center" }));
+    await wait(200);
+    const [ax, ay] = await center(page, '#vowelChart .ph[data-s="/aː/"]');
+    await page.mouse.move(ax, ay); await page.mouse.down();
+    await page.waitForFunction(() => cutCtls.vowCut.teleFrames > 5, null, { timeout: 8000 }).catch(() => {});
+    await wait(600);
+    const during = await page.evaluate(() => ({ tf: cutCtls.vowCut.teleFrames, phys: cutCtls.vowCut.physicsOn, ms: cutCtls.vowCut.drawMs, cap: document.querySelector("#vowCut .mv-cap").textContent }));
+    ok(during.tf > before + 10, "while it sounds, the view draws from the engine's own telemetry", `${before} → ${during.tf} frames`);
+    ok(during.phys, "airflow and pressure are on", `${during.ms.toFixed(1)} ms per frame`);
+    ok(/low/.test(during.cap), "the caption still describes the shape", JSON.stringify(during.cap));
+    if (SHOTS) await (await page.$("#vowCut")).screenshot({ path: SHOTS + "/mv-physics.png" });
+    await page.mouse.up();
+    await wait(1600);
+    const t1 = await page.evaluate(() => cutCtls.vowCut.teleFrames); await wait(400);
+    const t2 = await page.evaluate(() => cutCtls.vowCut.teleFrames);
+    ok(t2 === t1, "after the sound dies away the telemetry stops", `${t1} → ${t2}`);
+    await page.click('[data-tab="cons"]').catch(() => page.click('[data-tab="con"]'));
+    await wait(300);
+    ok(errors.length === 0, "no page errors (physics)", errors.join(" | "));
     await ctx.close();
   }
 

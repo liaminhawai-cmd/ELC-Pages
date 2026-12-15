@@ -39,10 +39,18 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
       off its chip, the next tap on any sound was swallowed (`suppressClick`).
       `test/cutaway-test.js` passes (desktop, wide, phone, failed download, reduced motion),
       and so do `hub-test.js` and `smoke.js`.
-- [ ] **Step 3 — live airflow and pressure.** `worklet.js` posts engine telemetry while a
-      mouth view is on screen; the view uses the engine's actual articulation (exact sync)
-      and turns on the renderer's `pressure` and `particles` overlays; physics is dropped
-      first on slow devices.
+- [x] **Step 3 — live airflow and pressure.** `worklet.js` takes `{telemetry: true|false}`
+      (a toggle alone doesn't wake it) and, while it sounds, posts `{type:"tele", t, nPh, nOr,
+      sr}` every 6 blocks (~60 Hz), decoded like CHIMERA's `src/worklet/telemetry.ts` (active
+      gesture labels skipped), arrays transferred. `voice.js`: `MouthVoice.onTelemetry(fn)`
+      → unsubscribe; the first listener switches the worklet's telemetry on, the last off.
+      `view.js`: a panel subscribes only while on screen (IntersectionObserver); with fresh
+      telemetry (< 160 ms) it draws the engine's own articulation (`VoiceModel.articFromArray`)
+      with `{pressure, particles}` on — amber pressure across the airway, air streaks, noise
+      dots — and rebuilds its `VoiceModel` at the device's sample rate if the section counts
+      differ. Slow device: glow goes first, then physics. Tests: `cutaway-test.js` checks the
+      telemetry frames and that they stop after the sound dies away; `hub-test.js`'s
+      `chartPoint` now scrolls the chart's section under the top bar before pressing.
 - [ ] **Step 4 — consonants.** The consonant detail shows the cutaway zoomed to the place
       of articulation, looping the gesture from the engine's planner (`planPhrases` →
       `engine_schedule` in the worklet, muted); tapping still plays the teacher recording;

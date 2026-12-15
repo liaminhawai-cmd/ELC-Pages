@@ -20,6 +20,11 @@
   /* body cm, glottis at (0,0), lips near x 6.4: the whole tube, vocal folds to lips */
   const VOWEL_CROP = { x0: -2.4, x1: 8.9, y0: -1.3, y1: 12.4 };
   const FLAGS = { pressure: false, particles: false, grid: false, calipers: false };
+  /* while the model is sounding: sound pressure lights the airway (amber), air streaks flow
+     through it, and noise shows where it hisses — from the engine's own telemetry */
+  const PHYSICS = { pressure: true, particles: true, grid: false, calipers: false };
+  const BODY = { female: 0, child: 0 };
+  const TELE_FRESH_MS = 160;
   const SLOW_MS = 9;          // average ms per frame above which the glow pass is dropped
   const EASE = 0.3;           // per 60 Hz frame, towards the target shape
   const CAPTION_PX = 30;      // strip at the bottom of the panel kept clear for the words
@@ -65,7 +70,7 @@
       .then(() => {
         lib = window.ChimeraCutaway;
         if (!lib) throw new Error("cutaway.js did not define ChimeraCutaway");
-        model = new lib.VoiceModel({ female: 0, child: 0 }, 48000);
+        model = new lib.VoiceModel(BODY, 48000);
         rest = Object.assign({}, lib.NEUTRAL);
         setStatus("ready");
         attached.forEach((c) => c.kick());
@@ -106,6 +111,27 @@
     let r = null, glow = null, w = 0, h = 0, dpr = 1, raf = 0, last = 0, settledAt = 0;
     let cur = null, tgt = null, at = null, speaking = false, words = null;
     let ema = 0, frames = 0, useGlow = true, dead = false;
+    let lastTele = null, teleAt = 0, teleFrames = 0, physics = true, visible = false, unsubTele = null, slowFrames = 0;
+
+    /* telemetry arrives only while the mouth model sounds, and only for a panel on screen */
+    function onTele(m) {
+      if (dead || !visible || !lib || !model) return;
+      if ((m.nPh !== model.nPh || m.nOr !== model.nOr) && m.sr) {
+        // the voice runs at the audio device's rate; the drawing's airway must have the same sections
+        const old = model;
+        model = new lib.VoiceModel(BODY, m.sr);
+        try { old.dispose(); } catch (_) {}
+      }
+      lastTele = { type: "telemetry", t: m.t, load: 0, body: BODY, nPh: m.nPh, nOr: m.nOr, beatStep: -1 };
+      teleAt = performance.now();
+      ctl.kick();
+    }
+    function setVisible(v) {
+      visible = v;
+      const M = window.MouthVoice;
+      if (v && !unsubTele && M && M.onTelemetry) unsubTele = M.onTelemetry(onTele);
+      else if (!v && unsubTele) { unsubTele(); unsubTele = null; lastTele = null; }
+    }
 
     /* fit the crop box (body cm) into the panel, leaving the bottom strip for the caption */
     function place() {
@@ -128,8 +154,13 @@
     ro.observe(panel);
     /* the engine downloads only once a panel is actually on screen (its tab is open) */
     const io = typeof IntersectionObserver === "function"
-      ? new IntersectionObserver((es) => { if (status === "idle" && es.some((e) => e.isIntersecting)) load(); })
+      ? new IntersectionObserver((es) => {
+          const on = es.some((e) => e.isIntersecting);
+          setVisible(on);
+          if (on && status === "idle") load();
+        })
       : null;
+    if (!io) setVisible(true);
     if (io) io.observe(panel);
 
     function caption() {
@@ -170,14 +201,22 @@
       if (!r) { r = new lib.AnatomyRenderer(); glow = new lib.Glow(); place(); }
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60);
       last = now;
-      const goal = tgt || rest;
-      if (!cur) cur = Object.assign({}, goal);
-      const k = reduced() ? 1 : 1 - Math.pow(1 - EASE, dt * 60);
+      // while the model sounds, draw the mouth the engine actually has (exact sync with the
+      // sound, its own articulator dynamics included); otherwise ease towards the target shape
+      const tele = lastTele && physics && now - teleAt < TELE_FRESH_MS ? lastTele : null;
       let move = 0;
-      for (const key in goal) {
-        const d = goal[key] - cur[key];
-        cur[key] += d * k;
-        if (Math.abs(d) > move) move = Math.abs(d);
+      if (tele) {
+        const a = lib.VoiceModel.articFromArray(tele.t.artic);
+        if (!cur) cur = a; else Object.assign(cur, a);
+      } else {
+        const goal = tgt || rest;
+        if (!cur) cur = Object.assign({}, goal);
+        const k = reduced() ? 1 : 1 - Math.pow(1 - EASE, dt * 60);
+        for (const key in goal) {
+          const d = goal[key] - cur[key];
+          cur[key] += d * k;
+          if (Math.abs(d) > move) move = Math.abs(d);
+        }
       }
       const t0 = performance.now();
       const f = model.frame(cur);
@@ -186,14 +225,17 @@
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      r.draw(ctx, model, f, cur, null, FLAGS, { hover: null, drag: null, showHandles: false, dt, formants: [], slots: [], info: [] });
+      r.draw(ctx, model, f, cur, tele, tele ? PHYSICS : FLAGS, { hover: null, drag: null, showHandles: false, dt, formants: [], slots: [], info: [] });
       labels(f);
       if (useGlow) glow.apply(canvas, ctx, dpr);
       const ms = performance.now() - t0;
       ema = frames++ ? ema * 0.85 + ms * 0.15 : ms;
-      if (useGlow && frames > 12 && ema > SLOW_MS) useGlow = false;   // slow device: keep the lines, drop the halo
-      // keep going while the shape is moving or held, and a moment after so the afterglow fades
-      if (move > 0.002 || speaking) settledAt = now;
+      if (tele) teleFrames++;
+      // slow device: first drop the halo, then the moving air (the shape is what matters)
+      if (useGlow && frames > 12 && ema > SLOW_MS) useGlow = false;
+      else if (!useGlow && physics && tele && ema > SLOW_MS * 1.6 && ++slowFrames > 20) physics = false;
+      // keep going while the shape is moving, held or sounding, and a moment after so the afterglow fades
+      if (move > 0.002 || speaking || tele) settledAt = now;
       if (now - settledAt < 350) raf = requestAnimationFrame(frame);
       else last = 0;
     }
@@ -212,7 +254,7 @@
       },
       kick() { if (!raf && !dead) { settledAt = performance.now(); raf = requestAnimationFrame(frame); } },
       destroy() {
-        dead = true; ro.disconnect(); if (io) io.disconnect();
+        dead = true; ro.disconnect(); if (io) io.disconnect(); setVisible(false);
         attached.delete(ctl); listeners.delete(onStatus);
         if (raf) cancelAnimationFrame(raf); raf = 0;
       },
@@ -220,6 +262,8 @@
       get glowOn() { return useGlow; },
       get drawMs() { return ema; },
       get frames() { return frames; },
+      get teleFrames() { return teleFrames; },
+      get physicsOn() { return physics; },
     };
     const onStatus = () => { caption(); ctl.kick(); };
     attached.add(ctl);

@@ -47,6 +47,12 @@ async function open(browser, opts = {}) {
   return { page, ctx, errors, external };
 }
 async function chartPoint(page, id, fx, fy) {
+  // bring the chart's section (mouth panel + chart) up under the top bar, as a student would
+  await page.locator("#" + id).evaluate((el) => {
+    const st = el.closest(".stage") || el;
+    const tb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
+    window.scrollBy(0, st.getBoundingClientRect().top - tb - 6);
+  });
   const b = await page.locator("#" + id).boundingBox();
   return { x: b.x + b.width * fx, y: b.y + b.height * fy };
 }

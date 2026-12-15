@@ -80,7 +80,9 @@
     setStatus("off", why);
   }
 
+  const teleFns = new Set();     // the mouth view's telemetry listeners
   function fromWorklet(m) {
+    if (m.type === "tele") { teleFns.forEach((f) => { try { f(m); } catch (_) {} }); return; }
     if (m.type === "error") giveUp("it stopped working");
     else if (m.type === "load") {
       strikes = m.load > 0.9 ? strikes + 1 : 0;
@@ -101,6 +103,7 @@
         n.connect(g).connect(ctx.destination);
         n.port.onmessage = (e) => fromWorklet(e.data);
         n.onprocessorerror = () => giveUp("it stopped working");
+        if (teleFns.size) n.port.postMessage({ telemetry: true });
         node = n;
         return n;
       });
@@ -177,6 +180,14 @@
     articAt,
     setAccent(key) { rhotic = key === "us"; },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    /* the mouth view listens to what the airway is doing while the model sounds */
+    onTelemetry(fn) {
+      teleFns.add(fn);
+      if (teleFns.size === 1 && node) node.port.postMessage({ telemetry: true });
+      return () => {
+        if (teleFns.delete(fn) && !teleFns.size && node) node.port.postMessage({ telemetry: false });
+      };
+    },
   };
   if (!supported()) setStatus("off", "this browser can't run it");
 })();
