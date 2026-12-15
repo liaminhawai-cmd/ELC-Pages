@@ -292,7 +292,7 @@
 <footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays a computer voice, and each sound's panel has your teacher's recording to copy. The voice, and the mouth drawn with the charts and consonants, come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram (consonants then play the teacher's recording). Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
 <script src="pronunciation-mouth/voice.js?v=20261215-view-7"></script>
-<script src="pronunciation-mouth/view.js?v=20261215-view-10"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-view-11"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.
@@ -813,8 +813,15 @@ const find=s=>ALL.find(x=>x.s===s);
 
 /* ---------- vowel synth: formants from chart position ---------- */
 let AC=null;
+/* 24 kHz, not the device's 48: the mouth-model engine's cost grows with the sample rate, and
+   at 48 kHz a school laptop needed 0.7 to 1.2 s of CPU per second of sound, so the voice
+   switched itself off as "too slow" and the hand-drawn face came back. At 24 kHz it needs
+   about 0.4 s. Speech sits well under 12 kHz, so nothing audible is lost. */
 function audioCtx(){
-  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  if(!AC){
+    const C=window.AudioContext||window.webkitAudioContext;
+    try{ AC=new C({sampleRate:24000}); }catch(_){ AC=new C(); }
+  }
   if(AC.state==="suspended"&&AC.resume) AC.resume().catch(()=>{});
   return AC;
 }

@@ -210,6 +210,13 @@ blocked or aborted in the tests on purpose (offline).
 
 ## Things that will bite
 
+- **Sample rate is the engine's cost.** The hub's AudioContext runs at 24 kHz (`audioCtx()` in
+  `pronunciation-core.html`). At the device's 48 kHz the engine needed 0.7 to 1.2 s of CPU per
+  second of sound on the teacher's laptop; the worklet reported load over 0.9 three times, the
+  voice switched itself off as "too slow", and the picture fell back to the hand-drawn face
+  ("it keeps toggling back", 15 Dec 2026). At 24 kHz the load is 0.2 to 0.5. Don't create a
+  second context at the device rate for the voice.
+
 - **The enhancer overrides core functions** at load: `window.chartSVG`, `makeFaceCtl`,
   `mouthDiagram`, and wraps `showDetail`, then calls `drawVowels()`/`drawDips()` again.
   Mode switches must go through the core's `drawVowels()`/`drawDips()` so both layers agree.
