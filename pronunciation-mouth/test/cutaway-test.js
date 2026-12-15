@@ -49,8 +49,8 @@ const center = async (page, sel) => { const b = await (await page.$(sel)).boundi
       const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4 * 7) if (d[i] > 0) n++; return n > 50; }),
       "a faint copy of the head sits behind the chart, facing left");
     ok(await page.evaluate(() => { const r = cutCtls.vowCut; return r && document.querySelector("#vowCut canvas").width > 0; }), "the mouth panel draws (mirrored to face left, like the chart)");
-    const pc = await page.evaluate(() => { const p = document.getElementById("vowCut").getBoundingClientRect(), c = document.getElementById("vowelChart").getBoundingClientRect(); return { pb: Math.round(p.bottom), ct: Math.round(c.top), pw: Math.round(p.width), cw: Math.round(c.width), tab: Math.round(document.getElementById("tab-vow").getBoundingClientRect().width) }; });
-    ok(pc.pb <= pc.ct + 1 && pc.cw >= 600, "laptop width: panel above a full-width chart", JSON.stringify(pc));
+    const pc = await page.evaluate(() => { const p = document.getElementById("vowCut").getBoundingClientRect(), c = document.getElementById("vowelChart").getBoundingClientRect(), k = document.getElementById("vowelChart").closest(".vowel-wrap").getBoundingClientRect(); return { pr: Math.round(p.right), pt: Math.round(p.top), ph: Math.round(p.height), cl: Math.round(c.left), kt: Math.round(k.top), kh: Math.round(k.height), cw: Math.round(c.width), tab: Math.round(document.getElementById("tab-vow").getBoundingClientRect().width) }; });
+    ok(pc.pr <= pc.cl && Math.abs(pc.pt - pc.kt) <= 1 && Math.abs(pc.ph - pc.kh) <= 1 && pc.cw >= 440, "laptop width: panel beside the chart, same top and height as its card", JSON.stringify(pc));
 
     const [ix, iy] = await center(page, '#vowelChart .ph[data-s="/iː/"]');
     await page.mouse.move(ix, iy); await page.mouse.down(); await wait(450);

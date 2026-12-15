@@ -135,15 +135,19 @@
   #tab-vow,#tab-dip{container-type:inline-size}
   .stage{display:flex;flex-direction:column;align-items:stretch;gap:10px}
   .stage>.vowel-wrap{min-width:0}
-  .cutaway{position:sticky;top:calc(var(--topbar-h,0px) + 6px);width:100%;max-width:620px;margin:0 auto;
-           height:clamp(180px,28vh,260px);border-radius:14px;overflow:hidden;background:#000;z-index:4}
-  @container (min-width:960px){
-    .stage{flex-direction:row;align-items:flex-start;gap:14px}
+  .cutaway{position:sticky;top:calc(var(--topbar-h,0px) + 6px);width:100%;margin:0;
+           height:clamp(180px,28vh,260px);border-radius:var(--radius);overflow:hidden;background:#000;z-index:4}
+  /* beside the chart once there is room: same top and bottom edge as the chart card, so it
+     never sits over the chips, and the model's tall crop fills it */
+  @container (min-width:700px){
+    .stage{flex-direction:row;align-items:stretch;gap:14px}
     .stage>.vowel-wrap{flex:1 1 auto}
-    .cutaway{flex:0 0 clamp(260px,34%,340px);height:auto;aspect-ratio:.84;margin:0}
+    .cutaway{position:relative;top:auto;flex:0 0 clamp(200px,30%,280px);height:auto;min-height:260px}
   }
   .cutaway[hidden]{display:none!important}
-  .vowel-inner .mv-shadow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.1;filter:grayscale(1) brightness(.4)}
+  .vowel-inner .mv-shadow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.1;filter:grayscale(1) brightness(.4);
+      -webkit-mask-image:radial-gradient(ellipse 62% 66% at 50% 46%,#000 55%,transparent 100%);
+              mask-image:radial-gradient(ellipse 62% 66% at 50% 46%,#000 55%,transparent 100%)}
   @media (prefers-color-scheme:dark){ .vowel-inner .mv-shadow{opacity:.12;filter:grayscale(1) brightness(1.5)} }
   .cutaway.cons-cut{position:relative;top:auto;width:100%;max-width:none;margin:6px 0 0;height:clamp(170px,26vh,230px);z-index:auto}
   .cons-cut-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -153,7 +157,8 @@
   .recbox audio{margin-top:6px!important}
   .cutaway canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .cutaway .mv-badge{position:absolute;top:8px;left:11px;font-size:.62rem;font-weight:800;letter-spacing:.08em;
-           text-transform:uppercase;color:#7fb8de;opacity:.9;pointer-events:none}
+           text-transform:uppercase;color:#7fb8de;opacity:.9;pointer-events:none;z-index:1;
+           background:rgba(0,0,0,.72);padding:2px 5px;border-radius:5px;margin:-2px -5px}
   .cutaway .mv-cap{position:absolute;left:0;right:0;bottom:0;padding:6px 10px 8px;font-size:.76rem;font-weight:600;
            color:#d8eeff;text-align:center;pointer-events:none}
   .glidedot{position:absolute;width:15px;height:15px;border-radius:50%;background:var(--accent);
@@ -287,7 +292,7 @@
 <footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays a computer voice, and each sound's panel has your teacher's recording to copy. The voice, and the mouth drawn with the charts and consonants, come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram (consonants then play the teacher's recording). Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
 <script src="pronunciation-mouth/voice.js?v=20261215-view-7"></script>
-<script src="pronunciation-mouth/view.js?v=20261215-view-9"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-view-10"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.

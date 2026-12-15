@@ -17,13 +17,14 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
   `pronunciation-enhancer.part*.txt` exactly as before. No second switch, and the
   picture always comes from the model that makes the sound.
 - **CHIMERA's dark, glowing look is kept** (the teacher liked it). Not re-themed.
-- **Layout in mouth-model mode:** the cutaway gets its own black panel, **above the chart
-  and sticky** (top = `--topbar-h`), so it stays on screen while a finger drags on the
-  chart; height `clamp(180px, 28vh, 260px)` so panel + chart fit a laptop screen. The
-  chart then uses nearly its full width (`CHART_OFF 4`, `CHART_SCALE .92`, no head inside
-  it), which un-cramps the chips. A container query puts the panel beside the chart when
-  the tab is ≥ 960 px wide, but the hub's column is ~775 px even on a 1920 px screen, so in
-  practice it is always stacked.
+- **Layout in mouth-model mode:** the cutaway gets its own black panel. Since 15 Dec 2026
+  (the teacher said the alignment was off) it sits **beside the chart** whenever the tab is
+  ≥ 700 px wide (`@container`), stretched to the chart card's top and height, 200–280 px
+  wide: the stacked, sticky panel slid over the top row of chips when scrolled, and its
+  620 px width matched neither the card nor the model's tall crop. Below 700 px (phones) it
+  is still **above the chart and sticky**, height `clamp(180px, 28vh, 260px)`, now the
+  card's full width. The chart uses nearly its full width (`CHART_OFF 4`,
+  `CHART_SCALE .92`, no head inside it).
 - **The Phonics trainer is not touched.** `Phonics/anatomy.js` and the enhancer are the
   SAME hand-drawn artwork; that stays true, because the enhancer is still the fallback.
 - **No 3D head** (three.js, GPU-heavy for school devices).
@@ -118,7 +119,8 @@ were measured, not listened to (`build/teacher-match/`):
 - **A very faint still head behind each vowel chart** (she asked): `MouthView.shadow(chart,
   {frontPct: cpx(0)})`, rest pose, mirrored, scaled so behind-the-teeth (5.2 cm) sits at the
   chart's front edge, the palate (9.6) at the top and a low tongue (5.0) at the bottom;
-  CSS `.mv-shadow` opacity .1, greyed. It never triggers the engine download: it draws when
+  CSS `.mv-shadow` opacity .1, greyed, edges faded by a radial mask (15 Dec 2026: the cut-off
+  lips and jaw at the chart's left edge looked wrong). It never triggers the engine download: it draws when
   something else has loaded it.
 - **Her recording with the mouth moving in time — done.** `hookRecSync(sym)` (end of
   `showDetail`) measures the panel's recording in the browser (`recTimes(url)`: fetch,

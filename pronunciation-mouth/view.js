@@ -245,7 +245,7 @@
         if (ax < 0 || ax > w || ay < 0 || ay > h - CAPTION_PX) return;
         const tw = ctx.measureText(text).width;
         let left = align === "center" ? ax - tw / 2 : ax - dx - tw;
-        left = Math.max(4, Math.min(w - 4 - tw, left));
+        left = Math.max(8, Math.min(w - 8 - tw, left));
         const y = Math.max(8, Math.min(h - CAPTION_PX - 4, r.Y(p) + dy));
         ctx.textAlign = "left";
         ctx.fillText(text, left, y);
