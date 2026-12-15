@@ -19,8 +19,9 @@ and the physics makes the sound. Nothing is sampled or recorded.
 | `voice.js` | the page side: downloads the engine, turns a point on the vowel chart into a mouth shape, falls back to the simple synth |
 | `build/make-voice.mjs` | rewrites the vowel table in `voice.js` from `chimera.wasm` |
 | `cutaway.js` | CHIMERA's own side-view drawing of the head (its `src/ui/render`, unchanged), for the mouth view; built by `build/make-cutaway.mjs` |
+| `view.js` | the mouth view: draws `cutaway.js` above the vowel charts from the same mouth shapes the voice is given |
 | `HANDOVER.md` | the mouth view's plan, decisions and status: read it before changing anything here |
-| `test/` | browser tests (Playwright): `hub-test.js`, `smoke.js`, `bundle-check.js` |
+| `test/` | browser tests (Playwright): `hub-test.js`, `smoke.js`, `cutaway-test.js`, `bundle-check.js` |
 | `LICENSE-CHIMERA.txt`, `THIRD-PARTY-NOTICES.txt` | the licences of everything inside `chimera.wasm` and `cutaway.js` |
 
 ## From a point on the chart to a mouth shape

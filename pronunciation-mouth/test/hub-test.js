@@ -122,7 +122,7 @@ async function pressHold(page, id, from, to, holdMs = 900) {
   await page.click('#tab-vow [data-voice="mouth"]');
   ok(errors.length === 0, "no page errors on the normal path " + (errors[0] || ""));
   console.log("  (blocked outside requests, expected here: " + external.length + ")");
-  await page.screenshot({ path: "shots/hub-vowels.png", clip: { x: 0, y: 0, width: 1280, height: 620 } });
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/hub-vowels.png", clip: { x: 0, y: 0, width: 1280, height: 620 } });
   await page.context().close();
 
   // ---- the engine can't download
@@ -183,7 +183,7 @@ async function pressHold(page, id, from, to, holdMs = 900) {
   await page.click('[data-tab="vow"]');
   await page.waitForFunction(() => MouthVoice.status === "ready", null, { timeout: 15000 });
   ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, "phone width: no sideways scrolling");
-  await page.screenshot({ path: "shots/hub-phone.png" });
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/hub-phone.png" });
   await page.context().close();
 
   await browser.close();

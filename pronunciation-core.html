@@ -130,6 +130,24 @@
   .voicebar button.on{background:var(--accent);color:#fff;border-color:transparent}
   .voicebar button:disabled{opacity:.45;cursor:default}
   .voicebar .vnote{font-size:.72rem;color:var(--muted)}
+  /* mouth view: CHIMERA's cutaway in its own black panel. Above the chart (sticky, so it stays in
+     view while a finger drags on the chart) unless the tab is wide enough for both side by side */
+  #tab-vow,#tab-dip{container-type:inline-size}
+  .stage{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+  .stage>.vowel-wrap{min-width:0}
+  .cutaway{position:sticky;top:calc(var(--topbar-h,0px) + 6px);width:100%;max-width:620px;margin:0 auto;
+           height:clamp(180px,28vh,260px);border-radius:14px;overflow:hidden;background:#000;z-index:4}
+  @container (min-width:960px){
+    .stage{flex-direction:row;align-items:flex-start;gap:14px}
+    .stage>.vowel-wrap{flex:1 1 auto}
+    .cutaway{flex:0 0 clamp(260px,34%,340px);height:auto;aspect-ratio:.84;margin:0}
+  }
+  .cutaway[hidden]{display:none!important}
+  .cutaway canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .cutaway .mv-badge{position:absolute;top:8px;left:11px;font-size:.62rem;font-weight:800;letter-spacing:.08em;
+           text-transform:uppercase;color:#7fb8de;opacity:.9;pointer-events:none}
+  .cutaway .mv-cap{position:absolute;left:0;right:0;bottom:0;padding:6px 10px 8px;font-size:.76rem;font-weight:600;
+           color:#d8eeff;text-align:center;pointer-events:none}
   .glidedot{position:absolute;width:15px;height:15px;border-radius:50%;background:var(--accent);
             box-shadow:0 0 12px var(--accent);transform:translate(-50%,-50%);pointer-events:none;z-index:6;display:none}
   .vowel-inner .ph{touch-action:none}
@@ -228,13 +246,13 @@
   <section class="panel" id="tab-vow">
     <h2 class="sec">Vowels</h2>
     <p class="hint">Where your tongue sits in your mouth — front is towards your teeth, close is towards the roof. <b>Press a vowel to hear it. Hold it and drag anywhere to bend it into other sounds.</b> Accent: <span class="accbar" data-accbar></span> Voice for press-and-drag: <span class="voicebar" data-voicebar></span></p>
-    <div class="vowel-wrap"><div class="vowel-inner" id="vowelChart"></div></div>
+    <div class="stage"><div class="cutaway" id="vowCut" hidden></div><div class="vowel-wrap"><div class="vowel-inner" id="vowelChart"></div></div></div>
   </section>
 
   <section class="panel" id="tab-dip">
     <h2 class="sec">Diphthongs</h2>
     <p class="hint">Two vowels in one — your mouth <b>moves</b>. Tap one to watch the dot travel — or press and hold anywhere, then drag, to glide it yourself. Accent: <span class="accbar" data-accbar></span> Voice for press-and-drag: <span class="voicebar" data-voicebar></span></p>
-    <div class="vowel-wrap"><div class="vowel-inner" id="dipChart"></div></div>
+    <div class="stage"><div class="cutaway" id="dipCut" hidden></div><div class="vowel-wrap"><div class="vowel-inner" id="dipChart"></div></div></div>
     <div class="chips" id="dipChips" style="margin-top:11px"></div>
   </section>
 
@@ -258,9 +276,10 @@
   </div>
 </main>
 
-<footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays your teacher's recording when there is one. Pressing and dragging on the vowel charts plays a computer voice: a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth. Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
+<footer>Sounds and example words from our own Australian English phoneme map. Tapping a sound plays your teacher's recording when there is one. Pressing and dragging on the vowel charts plays a computer voice and draws the mouth making it: both come from a model of a human mouth and throat (<a href="https://github.com/jamesondh/chimera-vocal-synth" style="color:var(--muted)">CHIMERA</a>, <a href="pronunciation-mouth/LICENSE-CHIMERA.txt" style="color:var(--muted)">MIT licence</a>) on devices that can run it, otherwise a simple synth and a hand-drawn diagram. Progress and writing are saved on this device only. <a href="?assign" style="color:var(--muted)">Teacher: assign focus sounds</a></footer>
 
 <script src="pronunciation-mouth/voice.js?v=20261209-mouth-1"></script>
+<script src="pronunciation-mouth/view.js?v=20261215-view-1"></script>
 <script>
 /* ============================================================
    CONTENT — safe to edit. Phonemes, tongue twisters and games.
@@ -796,7 +815,8 @@ function drawVoicebar(){
       (note?`<span class="vnote">${esc(note)}</span>`:"");
   });
 }
-if(window.MouthVoice){ MouthVoice.setAccent(accent); MouthVoice.onChange(drawVoicebar); }
+if(window.MouthVoice){ MouthVoice.setAccent(accent); MouthVoice.onChange(drawVoicebar); MouthVoice.onChange(()=>refreshChartMode()); }
+if(window.MouthView) MouthView.onChange(()=>refreshChartMode());
 function playVowelAt(x,y,ms=650){
   const v=makeVoice(); v.set(x,y,.001);
   const f=faceOf("vowelChart"); if(f) f.set(x,y);
@@ -986,7 +1006,38 @@ function mouthDiagram(place){
   return `<svg class="mouthface mouth-mini" viewBox="0 0 76 102" aria-hidden="true">${FACE_PATHS}
     <circle class="place-dot" cx="${spot[0]}" cy="${spot[1]}" r="2.4"/></svg>`;
 }
-const CHART_OFF=44, CHART_SCALE=.54;
+/* the trapezium sits right of the hand-drawn head (44% / .54); in mouth-view mode the head is
+   drawn in its own panel instead, so the chart gets nearly the full width */
+let CHART_OFF=44, CHART_SCALE=.54;
+function setChartGeometry(mouthView){ if(mouthView){ CHART_OFF=4; CHART_SCALE=.92; } else { CHART_OFF=44; CHART_SCALE=.54; } }
+/* the mouth view (pronunciation-mouth/view.js) follows the voice switch: the Mouth model voice
+   shows CHIMERA's cutaway; Simple, or a device that can't run the model, keeps the hand-drawn head */
+function mouthViewOn(){
+  const V=window.MouthView, M=window.MouthVoice;
+  return voicePref==="mouth"&&!!V&&!!M&&V.supported()&&V.status!=="off"&&M.status!=="off";
+}
+function modelChartSVG(){
+  return `<svg viewBox="0 0 135 100" preserveAspectRatio="none" aria-hidden="true">
+    <polygon class="cavity" points="${CX(cpx(4))},4 ${CX(cpx(96))},4 ${CX(cpx(88))},96 ${CX(cpx(30))},96"/>
+    <polygon class="trap" points="${CX(cpx(4))},4 ${CX(cpx(96))},4 ${CX(cpx(88))},96 ${CX(cpx(30))},96"/>
+  </svg>
+  <div style="position:absolute;top:-2px;left:2px;font-size:.68rem;color:var(--muted)">close ↑ · front ←</div>
+  <div style="position:absolute;bottom:-2px;right:2px;font-size:.68rem;color:var(--muted)">→ back · ↓ open</div>`;
+}
+const cutCtls={};
+function cutCtl(panelId){
+  const panel=document.getElementById(panelId);
+  if(!panel||!window.MouthView) return null;
+  if(!cutCtls[panelId]) cutCtls[panelId]=MouthView.attach(panel);
+  return cutCtls[panelId];
+}
+let chartMode=null, redrawWaiting=false;
+/* redraw both charts when the mode flips — but never under a finger that is still dragging */
+function refreshChartMode(){
+  if(chartMode===mouthViewOn()) return;
+  if(dragVoice){ redrawWaiting=true; return; }
+  drawVowels(); drawDips();
+}
 const cpx=x=>CHART_OFF+x*CHART_SCALE;          /* chart x (0-100) → container % */
 const CX=v=>(v*1.35).toFixed(1);
 function chartSVG(){
@@ -1002,19 +1053,23 @@ function chartSVG(){
 }
 function drawVowels(){
   const el=document.getElementById("vowelChart");
-  el.innerHTML=chartSVG()+VOWELS.map(v0=>{const v=accVowel(v0);
+  const mv=mouthViewOn(); chartMode=mv; setChartGeometry(mv);
+  const cut=document.getElementById("vowCut"); if(cut) cut.hidden=!mv;
+  el.innerHTML=(mv?modelChartSVG():chartSVG())+VOWELS.map(v0=>{const v=accVowel(v0);
     return `<span style="position:absolute;left:${cpx(v.x)}%;top:${v.y}%">${chipHTML(v,"vowelph")}</span>`;}).join("")+
     `<div class="glidedot"></div>`;
-  faceCtls.vowelChart=makeFaceCtl(el);   /* innerHTML above replaced the jaw/tongue nodes — rebind */
+  faceCtls.vowelChart=(mv&&cutCtl("vowCut"))||makeFaceCtl(el);   /* innerHTML above replaced the jaw/tongue nodes — rebind */
 }
 function drawDips(){
   const el=document.getElementById("dipChart");
-  el.innerHTML=chartSVG()+
+  const mv=mouthViewOn(); chartMode=mv; setChartGeometry(mv);
+  const cut=document.getElementById("dipCut"); if(cut) cut.hidden=!mv;
+  el.innerHTML=(mv?modelChartSVG():chartSVG())+
     `<svg viewBox="0 0 135 100" preserveAspectRatio="none">${DIPHTHONGS.map((d0,i)=>{const d=accDip(d0);
       return `<path class="dpath" id="dp${i}" d="M${CX(cpx(d.from[0]))},${d.from[1]} L${CX(cpx(d.to[0]))},${d.to[1]}" pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1"/>`;}).join("")}</svg>`+
     DIPHTHONGS.map(d0=>{const d=accDip(d0);const at=d.chipAt||d.from;return `<span style="position:absolute;left:${cpx(at[0])}%;top:${at[1]}%">${chipHTML(d,"vowelph")}</span>`;}).join("")+
     `<div class="glidedot"></div>`;
-  faceCtls.dipChart=makeFaceCtl(el);       /* same — the svg was just rebuilt, old jaw/tongue refs are stale */
+  faceCtls.dipChart=(mv&&cutCtl("dipCut"))||makeFaceCtl(el);       /* same — the svg was just rebuilt, old jaw/tongue refs are stale */
   document.getElementById("dipChips").innerHTML=DIPHTHONGS.map((d,i)=>
     `<span><button class="ph vowelph" data-s="${esc(d.s)}" data-dp="${i}" style="min-width:0">
       <span class="sym">${esc(d.s)}</span><span class="eg">${esc(d.eg)}</span></button></span>`).join("");
@@ -1205,7 +1260,10 @@ document.addEventListener("click",e=>{
   if(tab){
     document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===tab)));
     document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("on",p.id==="tab-"+tab.dataset.tab));
-    if((tab.dataset.tab==="vow"||tab.dataset.tab==="dip")&&voicePref==="mouth"&&window.MouthVoice) MouthVoice.preload();
+    if((tab.dataset.tab==="vow"||tab.dataset.tab==="dip")&&voicePref==="mouth"){
+      if(window.MouthVoice) MouthVoice.preload();
+      if(window.MouthView) MouthView.load();
+    }
     return;
   }
   const ph=e.target.closest(".ph");
@@ -1233,6 +1291,8 @@ document.addEventListener("click",e=>{
     voicePref=vb.dataset.voice;
     try{ localStorage.setItem("elc_pron_voice",voicePref); }catch(_){}
     if(voicePref==="mouth"&&window.MouthVoice) MouthVoice.preload();
+    if(voicePref==="mouth"&&window.MouthView) MouthView.load();
+    refreshChartMode();
     drawVoicebar(); return;
   }
   const acc=e.target.closest("[data-accent]");
@@ -1421,6 +1481,10 @@ let dragVoice=null, suppressClick=false;
     if(v){ if(held<350) setTimeout(()=>v.stop(),380-held); else v.stop(); }
     dragVoice=null;
     if(chart){ moveDot(chart,0,0,false); const f=faceOf(chart); if(f) f.idle(); }
+    if(redrawWaiting){ redrawWaiting=false; refreshChartMode(); }
+    /* the click that ends a drag lands on the chart, not a chip, when the finger lifts
+       somewhere else — so clear the flag after it, or the next tap on any sound is lost */
+    if(suppressClick) setTimeout(()=>{ suppressClick=false; },0);
   };
   window.addEventListener("pointerup",end);
   window.addEventListener("pointercancel",end);

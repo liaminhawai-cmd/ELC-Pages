@@ -1,0 +1,168 @@
+/* Mouth view (CHIMERA cutaway) in the Pronunciation Hub. Serve the repo root on 127.0.0.1:8863,
+   then: node pronunciation-mouth/test/cutaway-test.js   (SHOTS=/some/dir saves screenshots) */
+const { chromium } = require("playwright");
+const URL = "http://127.0.0.1:8863/pronunciation.html";
+const SHOTS = process.env.SHOTS || "";
+let failed = 0;
+const ok = (cond, msg, extra) => { console.log(`${cond ? "PASS" : "FAIL"} ${msg}${extra !== undefined ? " " + extra : ""}`); if (!cond) failed++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function open(browser, ctxOpts, setup) {
+  const ctx = await browser.newContext(ctxOpts);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(/github\.io/, (r) => r.abort());
+  if (setup) await setup(page);
+  await page.goto(URL);
+  await page.waitForSelector("#vowelChart .ph", { state: "attached", timeout: 30000 });
+  await page.waitForFunction(() => !!window.Anatomy, null, { timeout: 30000 });   // the enhancer is in
+  return { ctx, page, errors };
+}
+// a cheap fingerprint of what the canvas shows, and how much of it is lit
+const canvasInfo = (page, id) => page.evaluate((id) => {
+  const c = document.querySelector(`#${id} canvas`); if (!c || !c.width) return null;
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let lit = 0, n = 0, hash = 0;
+  for (let i = 0; i < d.length; i += 4 * 13) { n++; const v = d[i] + d[i + 1] + d[i + 2]; if (v > 60) lit++; hash = (hash * 31 + (v >> 3)) | 0; }
+  return { lit: lit / n, hash };
+}, id);
+const center = async (page, sel) => { const b = await (await page.$(sel)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+
+(async () => {
+  const browser = await chromium.launch();
+
+  /* ---------------- desktop ---------------- */
+  {
+    const { ctx, page, errors } = await open(browser, { viewport: { width: 1100, height: 900 } });
+    await page.click('[data-tab="vow"]');
+    const ready = await page.waitForFunction(() => window.MouthView && MouthView.status === "ready", null, { timeout: 30000 }).then(() => true, () => false);
+    ok(ready, "opening Vowels loads the mouth view", await page.evaluate(() => MouthView.status + " " + MouthView.reason));
+    ok(await page.evaluate(() => !document.getElementById("vowCut").hidden), "the mouth panel is shown beside the chart");
+    ok(await page.evaluate(() => !document.querySelector("#vowelChart .anatomy-head")), "the hand-drawn head is not drawn inside the chart");
+    ok(await page.evaluate(() => CHART_OFF < 20), "the chart uses (nearly) the full width", await page.evaluate(() => CHART_OFF));
+    await wait(500);
+    const rest = await canvasInfo(page, "vowCut");
+    ok(rest && rest.lit > 0.04, "the resting mouth is drawn", rest && rest.lit.toFixed(3));
+    ok((await page.textContent("#vowCut .mv-badge")).includes("mouth model"), "it is labelled as a model");
+    const pc = await page.evaluate(() => { const p = document.getElementById("vowCut").getBoundingClientRect(), c = document.getElementById("vowelChart").getBoundingClientRect(); return { pb: Math.round(p.bottom), ct: Math.round(c.top), pw: Math.round(p.width), cw: Math.round(c.width), tab: Math.round(document.getElementById("tab-vow").getBoundingClientRect().width) }; });
+    ok(pc.pb <= pc.ct + 1 && pc.cw >= 600, "laptop width: panel above a full-width chart", JSON.stringify(pc));
+
+    const [ix, iy] = await center(page, '#vowelChart .ph[data-s="/iː/"]');
+    await page.mouse.move(ix, iy); await page.mouse.down(); await wait(450);
+    const iInfo = await canvasInfo(page, "vowCut");
+    const iCap = await page.textContent("#vowCut .mv-cap");
+    ok(/high, front/.test(iCap) && /spread/.test(iCap), "pressing /iː/: caption says high, front, spread", JSON.stringify(iCap));
+    const [ax, ay] = await center(page, '#vowelChart .ph[data-s="/aː/"]');
+    for (let k = 1; k <= 12; k++) { await page.mouse.move(ix + (ax - ix) * k / 12, iy + (ay - iy) * k / 12); await wait(25); }
+    await wait(450);
+    const aInfo = await canvasInfo(page, "vowCut");
+    const aCap = await page.textContent("#vowCut .mv-cap");
+    ok(aInfo.hash !== iInfo.hash, "dragging to /aː/ changes the drawing");
+    ok(/low/.test(aCap) && /jaw wide open/.test(aCap), "at /aː/: caption says low, jaw wide open", JSON.stringify(aCap));
+    if (SHOTS) await page.screenshot({ path: SHOTS + "/mv-desktop-drag.png" });
+    await page.mouse.up(); await wait(900);
+    const f1 = await page.evaluate(() => cutCtls.vowCut.frames); await wait(500);
+    const f2 = await page.evaluate(() => cutCtls.vowCut.frames);
+    ok(f2 === f1, "after letting go it settles and stops drawing", `${f1} → ${f2}`);
+    ok((await page.textContent("#vowCut .mv-cap")) === "Resting", "caption returns to Resting");
+    const perf = await page.evaluate(() => ({ ms: cutCtls.vowCut.drawMs, glow: cutCtls.vowCut.glowOn }));
+    console.log(`     drawing: ${perf.ms.toFixed(1)} ms per frame, glow ${perf.glow ? "on" : "off (slow)"}`);
+
+    // the tap path (a short press on a chip) moves it too
+    await page.click('[data-tab="dip"]');
+    await page.waitForFunction(() => !document.getElementById("dipCut").hidden && cutCtls.dipCut);
+    await wait(400);
+    const fr0 = await page.evaluate(() => cutCtls.dipCut.frames);
+    await page.click('#dipChips [data-dp="1"]');
+    const caps = [];
+    for (let k = 0; k < 4; k++) { await wait(130); caps.push(await page.textContent("#dipCut .mv-cap")); }
+    const moving = new Set(caps.filter((c) => c !== "Resting"));
+    const fr1 = await page.evaluate(() => cutCtls.dipCut.frames);
+    ok(moving.size >= 2 && fr1 > fr0 + 10, "a diphthong chip glides the mouth through the sound", JSON.stringify(caps));
+
+    // Simple voice → hand-drawn head again; Mouth model → back
+    await page.click('[data-tab="vow"]');
+    await page.click('[data-voice="simple"]');
+    await wait(300);
+    ok(await page.evaluate(() => document.getElementById("vowCut").hidden && !!document.querySelector("#vowelChart .anatomy-head") && CHART_OFF === 44),
+      "Simple brings back the hand-drawn head and the old chart layout");
+    await page.click('[data-voice="mouth"]');
+    await wait(500);
+    ok(await page.evaluate(() => !document.getElementById("vowCut").hidden && !document.querySelector("#vowelChart .anatomy-head")),
+      "Mouth model brings the mouth view back");
+    await page.click('[data-accent="us"]'); await wait(200);
+    await page.mouse.move(ix, iy); await page.mouse.down(); await wait(300); await page.mouse.up();
+    await page.click('[data-accent="aus"]');
+    ok(errors.length === 0, "no page errors (desktop)", errors.join(" | "));
+    await ctx.close();
+  }
+
+  /* ---------------- wide screen: side by side ---------------- */
+  {
+    const { ctx, page, errors } = await open(browser, { viewport: { width: 1920, height: 1080 } });
+    await page.click('[data-tab="vow"]');
+    await page.waitForFunction(() => window.MouthView && MouthView.status === "ready", null, { timeout: 30000 });
+    const pc = await page.evaluate(() => { const p = document.getElementById("vowCut").getBoundingClientRect(), c = document.getElementById("vowelChart").getBoundingClientRect(); return { pr: Math.round(p.right), cl: Math.round(c.left), pw: Math.round(p.width), cw: Math.round(c.width), tab: Math.round(document.getElementById("tab-vow").getBoundingClientRect().width) }; });
+    if (pc.tab >= 960) ok(pc.pr <= pc.cl + 1 && pc.pw >= 250, "wide screen: panel beside the chart", JSON.stringify(pc));
+    else console.log("     (wide screen: the tab is only " + pc.tab + " px, so it stays stacked)");
+    if (SHOTS) await page.screenshot({ path: SHOTS + "/mv-wide.png" });
+    ok(errors.length === 0, "no page errors (wide)", errors.join(" | "));
+    await ctx.close();
+  }
+
+  /* ---------------- phone ---------------- */
+  {
+    const { ctx, page, errors } = await open(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.click('[data-tab="vow"]');
+    await page.waitForFunction(() => window.MouthView && MouthView.status === "ready", null, { timeout: 30000 });
+    const lay = await page.evaluate(() => { const p = document.getElementById("vowCut").getBoundingClientRect(), c = document.getElementById("vowelChart").getBoundingClientRect(); return { pb: p.bottom, ct: c.top, pw: p.width }; });
+    ok(lay.pb <= lay.ct + 1, "phone: panel sits above the chart", JSON.stringify(lay));
+    await page.evaluate(() => document.getElementById("vowelChart").scrollIntoView({ block: "end" }));
+    await wait(300);
+    const vis = await page.evaluate(() => { const p = document.getElementById("vowCut").getBoundingClientRect(), c = document.getElementById("vowelChart").getBoundingClientRect(); return { pt: p.top, pb: p.bottom, ct: c.top, cb: c.bottom, vh: innerHeight }; });
+    ok(vis.pt >= 0 && vis.pb <= vis.vh && vis.cb <= vis.vh + 1 && vis.ct >= vis.pb - 1, "phone: chart scrolled into view and the mouth panel is still on screen above it", JSON.stringify(vis));
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    ok(over <= 1, "phone: no sideways scrolling", over);
+    const [ux, uy] = await center(page, '#vowelChart .ph[data-s="/ʉː/"]');
+    await page.mouse.move(ux, uy); await page.mouse.down(); await wait(500);
+    const cap = await page.textContent("#vowCut .mv-cap");
+    ok(/rounded/.test(cap), "phone: holding /ʉː/ shows rounded lips", JSON.stringify(cap));
+    if (SHOTS) await page.screenshot({ path: SHOTS + "/mv-phone-hold.png" });
+    await page.mouse.up();
+    ok(errors.length === 0, "no page errors (phone)", errors.join(" | "));
+    await ctx.close();
+  }
+
+  /* ---------------- the engine can't download → hand-drawn head ---------------- */
+  {
+    const { ctx, page, errors } = await open(browser, { viewport: { width: 1100, height: 900 } }, (p) => p.route(/chimera\.wasm/, (r) => r.abort()));
+    await page.click('[data-tab="vow"]');
+    await page.waitForFunction(() => window.MouthView && MouthView.status === "off", null, { timeout: 30000 }).catch(() => {});
+    await wait(300);
+    ok(await page.evaluate(() => document.getElementById("vowCut").hidden && !!document.querySelector("#vowelChart .anatomy-head")),
+      "failed download: the hand-drawn head and old layout come back", await page.evaluate(() => MouthView.status + ": " + MouthView.reason));
+    ok(errors.length === 0, "no page errors (failed download)", errors.join(" | "));
+    await ctx.close();
+  }
+
+  /* ---------------- reduced motion still draws ---------------- */
+  {
+    const { ctx, page, errors } = await open(browser, { viewport: { width: 1100, height: 900 }, reducedMotion: "reduce" });
+    await page.click('[data-tab="vow"]');
+    await page.waitForFunction(() => window.MouthView && MouthView.status === "ready", null, { timeout: 30000 });
+    const [ix, iy] = await center(page, '#vowelChart .ph[data-s="/iː/"]');
+    await page.mouse.move(ix, iy); await page.mouse.down(); await wait(250);
+    const a = await canvasInfo(page, "vowCut"); await wait(250);
+    const b = await canvasInfo(page, "vowCut");
+    ok(a && a.lit > 0.04, "reduced motion: the mouth is drawn");
+    ok(a && b && Math.abs(a.lit - b.lit) < 0.02, "reduced motion: the shape snaps instead of easing");
+    await page.mouse.up();
+    ok(errors.length === 0, "no page errors (reduced motion)", errors.join(" | "));
+    await ctx.close();
+  }
+
+  await browser.close();
+  console.log(failed ? `\n${failed} CUTAWAY CHECK(S) FAILED` : "\nALL CUTAWAY CHECKS PASS");
+  process.exit(failed ? 1 : 0);
+})();

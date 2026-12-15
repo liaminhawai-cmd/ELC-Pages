@@ -17,10 +17,13 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
   `pronunciation-enhancer.part*.txt` exactly as before. No second switch, and the
   picture always comes from the model that makes the sound.
 - **CHIMERA's dark, glowing look is kept** (the teacher liked it). Not re-themed.
-- **Layout in mouth-model mode:** the cutaway gets its own black panel; the vowel chart
-  then uses its full width (no head drawn inside it), which also un-cramps the chips.
-  Desktop: panel left, chart right. Phones (≤ 640 px): panel above the chart, sticky,
-  so it stays on screen while a finger drags on the chart.
+- **Layout in mouth-model mode:** the cutaway gets its own black panel, **above the chart
+  and sticky** (top = `--topbar-h`), so it stays on screen while a finger drags on the
+  chart; height `clamp(180px, 28vh, 260px)` so panel + chart fit a laptop screen. The
+  chart then uses nearly its full width (`CHART_OFF 4`, `CHART_SCALE .92`, no head inside
+  it), which un-cramps the chips. A container query puts the panel beside the chart when
+  the tab is ≥ 960 px wide, but the hub's column is ~775 px even on a 1920 px screen, so in
+  practice it is always stacked.
 - **The Phonics trainer is not touched.** `Phonics/anatomy.js` and the enhancer are the
   SAME hand-drawn artwork; that stays true, because the enhancer is still the fallback.
 - **No 3D head** (three.js, GPU-heavy for school devices).
@@ -28,9 +31,14 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
 ## Status
 
 - [x] **Step 1 — tools, bundle, tests, this file.** Nothing on the site loads them yet.
-- [ ] **Step 2 — vowels and diphthongs.** `view.js` (window.MouthView), crop to the mouth
-      and throat, labels, adaptive glow, reduced motion, text alternative; hub layout;
-      tied to the voice switch; hand-drawn fallback; `test/cutaway-test.js`.
+- [x] **Step 2 — vowels and diphthongs.** `view.js` (window.MouthView): crop to the whole
+      tube (vocal folds to lips), five labels kept inside the panel, a caption in words
+      (also the panel's aria-label), adaptive glow, reduced motion (snaps), loads only when
+      a panel is on screen; hub layout above; tied to the voice switch; hand-drawn fallback
+      on Simple / failed download / too slow. Also fixed an old bug: after a drag that ended
+      off its chip, the next tap on any sound was swallowed (`suppressClick`).
+      `test/cutaway-test.js` passes (desktop, wide, phone, failed download, reduced motion),
+      and so do `hub-test.js` and `smoke.js`.
 - [ ] **Step 3 — live airflow and pressure.** `worklet.js` posts engine telemetry while a
       mouth view is on screen; the view uses the engine's actual articulation (exact sync)
       and turns on the renderer's `pressure` and `particles` overlays; physics is dropped
@@ -48,6 +56,8 @@ press-and-drag **voice** is already CHIMERA (commit 85afc25); this is the **pict
 | `build/make-cutaway.mjs` | Builds `cutaway.js` with Bun from a CHIMERA checkout (pinned to ea1e935). |
 | `build/cutaway/entry.ts` | What the bundle exposes. |
 | `build/cutaway/chimera-shim.ts` | Replaces CHIMERA's wasm loader so the bundle uses the engine the page already compiled. |
+| `view.js` | `window.MouthView`: loads the engine on the page + `cutaway.js`, `attach(panel)` → controller with the hub's face interface (`set(x,y)`, `idle()`, `pose(artic, words)`). |
+| `test/cutaway-test.js` | The mouth view in the hub (layout, drawing, captions, fallbacks). |
 | `test/bundle-check.js` | Loads the engine + `cutaway.js` in Chromium and draws one pose. |
 | `test/hub-test.js` | The voice tests (31 checks). |
 | `test/smoke.js` | Every tab of the hub still works. |
@@ -85,9 +95,21 @@ python3 -m http.server 8863 --bind 127.0.0.1 &
 node pronunciation-mouth/test/bundle-check.js
 node pronunciation-mouth/test/hub-test.js     # prints ALL HUB CHECKS PASS
 node pronunciation-mouth/test/smoke.js        # prints SMOKE TEST PASSES
+node pronunciation-mouth/test/cutaway-test.js # prints ALL CUTAWAY CHECKS PASS (SHOTS=dir for screenshots)
 ```
 Playwright must be installed (`require("playwright")`); requests to `*.github.io` are
 blocked or aborted in the tests on purpose (offline).
+
+## Hub wiring (pronunciation-core.html)
+
+- `mouthViewOn()` decides the mode: voice switch on Mouth model, `MouthView` and
+  `MouthVoice` both supported and not "off".
+- `drawVowels()`/`drawDips()` pick the layout each time: `setChartGeometry(mode)`,
+  `modelChartSVG()` (trapezium only) or the enhancer's `chartSVG()`, show/hide
+  `#vowCut`/`#dipCut`, and set `faceCtls.vowelChart`/`dipChart` to the panel's controller
+  (`cutCtl(panelId)`, one per panel, reused) or to `makeFaceCtl(el)`.
+- `refreshChartMode()` redraws when the mode flips (status changes, voice switch), but
+  waits for the end of a drag (`redrawWaiting`).
 
 ## Things that will bite
 
